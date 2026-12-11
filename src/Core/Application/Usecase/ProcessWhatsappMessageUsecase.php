@@ -6,7 +6,6 @@ namespace App\Core\Application\Usecase;
 
 use App\BuildPanel\Application\Interfaces\Rule\SeiProcessWhatsappMessageInterpretationRuleInterface;
 use App\BuildPanel\Application\Interfaces\Service\MunicipalityExtractorServiceInterface;
-use App\Contract\Application\Interfaces\Service\ContractWhatsappMessageServiceInterface;
 use App\Core\Application\DTO\ReceivedMessageInputDTO;
 use App\Core\Application\DTO\WhatsappConversationStateDTO;
 use App\Core\Application\Interfaces\Repository\WhatsappConversationStateStoreInterface;
@@ -33,17 +32,12 @@ class ProcessWhatsappMessageUsecase implements ProcessWhatsappMessageUsecaseInte
 
     private const string BuildPanelRoute = 'build_panel';
 
-    private const string ContractMenuRoute = 'contract_menu';
-
-    private const string ContractSearchRoute = 'contract_search';
-
     public function __construct(
         private readonly GreetingMessageMatcherServiceInterface $greetingMatcher,
         private readonly BuildPanelWhatsappMessageServiceInterface $buildPanel,
         private readonly WhatsappMessageResponseFormatterInterface $responseFormatter,
         private readonly ?CoreWhatsappResponseFormatterInterface $coreResponseFormatter = null,
         private readonly ?WhatsappConversationStateStoreInterface $conversationState = null,
-        private readonly ?ContractWhatsappMessageServiceInterface $contract = null,
         private readonly ?MunicipalityExtractorServiceInterface $municipalityExtractor = null,
         private readonly ?SeiProcessWhatsappMessageInterpretationRuleInterface $seiProcessRule = null,
     ) {}
@@ -101,14 +95,6 @@ class ProcessWhatsappMessageUsecase implements ProcessWhatsappMessageUsecaseInte
                 ));
 
                 return $this->responseFormatter->greeting();
-            }
-
-            if ($this->isOption($input->message, '2')) {
-                $this->conversationState->put($input->phone, new WhatsappConversationStateDTO(
-                    route: self::ContractMenuRoute,
-                ));
-
-                return $this->contract->menu();
             }
 
             if (ctype_digit(trim($input->message))) {

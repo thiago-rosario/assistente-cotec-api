@@ -31,9 +31,6 @@ final readonly class WhatsappConversationStateStore implements WhatsappConversat
         return new WhatsappConversationStateDTO(
             route: $state['route'],
             municipality: is_string($state['municipality'] ?? null) ? $state['municipality'] : null,
-            contractOption: is_int($state['contract_option'] ?? null)
-                ? $state['contract_option']
-                : null,
         );
     }
 
@@ -48,7 +45,6 @@ final readonly class WhatsappConversationStateStore implements WhatsappConversat
         $this->cache->put($key, [
             'route' => $state->route,
             'municipality' => $state->municipality,
-            'contract_option' => $state->contractOption,
         ], $this->ttl());
     }
 

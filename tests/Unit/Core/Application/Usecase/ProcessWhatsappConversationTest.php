@@ -3,8 +3,6 @@
 use App\BuildPanel\Application\Interfaces\Adapter\WhatsappMessageSearchAdapterInterface;
 use App\BuildPanel\Application\Interfaces\Service\MunicipalityExtractorServiceInterface;
 use App\BuildPanel\Application\Rules\SeiProcessWhatsappMessageInterpretationRule;
-use App\Contract\Application\Interfaces\Service\ContractWhatsappMessageServiceInterface;
-use App\Contract\Infra\Message\WhatsappContractDefaultReplies;
 use App\Core\Application\DTO\ReceivedMessageInputDTO;
 use App\Core\Application\DTO\WhatsappConversationStateDTO;
 use App\Core\Application\Interfaces\Service\BuildPanelWhatsappMessageServiceInterface;
@@ -56,18 +54,18 @@ it('renders the requested core menu and municipality messages', function () {
 
     expect($formatter->mainMenu()['reply'])->toBe(
         "Olá! Eu sou o Assistente da COTEC. 👋\n\n"
-        ."Posso ajudar você a consultar informações do *Painel de Obras da CEIRF/SSP* e acompanhar contratos.\n\n"
+        ."Posso ajudar você a consultar informações do *Painel de Obras da CEIRF/SSP*.\n\n"
         ."Escolha uma das opções abaixo:\n\n"
         ."1️⃣ *Consultar o Painel de Obras*\n"
         ."Consulte informações por município ou número do processo.\n\n"
-        ."2️⃣ *Acompanhar contratos*\n"
-        ."Consulte aditivos, reajustes, prazos de execução e o resumo dos contratos.\n\n"
+        ."0️⃣ Encerrar conversa\n\n"
         .'Digite apenas o número da opção desejada.',
     )
         ->and($formatter->municipalityDisambiguation('Ibotirama')['reply'])
         ->toContain('*IBOTIRAMA*')
         ->toContain('1️⃣ Extrato de obras do município')
-        ->toContain('2️⃣ Extrato consolidado dos contratos do município');
+        ->toContain('0️⃣ Voltar ao menu principal')
+        ->not->toContain('2️⃣');
 
     expect($formatter->conversationClosed()['reply'])
         ->toContain('Consulta encerrada.')
@@ -76,54 +74,18 @@ it('renders the requested core menu and municipality messages', function () {
 });
 
 it('identifies terminal responses by their explicit intent', function () {
-    expect(WhatsappTerminalIntentEnum::fromResponse(whatsappCoreTestPayload('contract_summary')))
-        ->toBe(WhatsappTerminalIntentEnum::ContractSummary)
-        ->and(WhatsappTerminalIntentEnum::fromResponse(whatsappCoreTestPayload('contract_search_prompt')))
+    expect(WhatsappTerminalIntentEnum::fromResponse(whatsappCoreTestPayload('search_technical_notebook')))
+        ->toBe(WhatsappTerminalIntentEnum::SearchTechnicalNotebook)
+        ->and(WhatsappTerminalIntentEnum::fromResponse(whatsappCoreTestPayload('greeting')))
         ->toBeNull();
 });
 
 it('resolves the integrated whatsapp usecase from the application container', function () {
-    expect(app(ProcessWhatsappMessageUsecaseInterface::class))
-        ->toBeInstanceOf(ProcessWhatsappMessageUsecase::class);
-});
+    $process = app(ProcessWhatsappMessageUsecaseInterface::class);
 
-it('keeps municipality disambiguation state until the contract summary is completed', function () {
-    $coreResponseFormatter = conversationCoreResponseFormatter();
-    $coreResponseFormatter->shouldReceive('municipalityDisambiguation')
-        ->once()
-        ->with('Ibotirama')
-        ->andReturn(whatsappCoreTestPayload('municipality_disambiguation'));
-    $contract = Mockery::mock(ContractWhatsappMessageServiceInterface::class);
-    $contract->shouldReceive('search')
-        ->once()
-        ->with(4, 'Ibotirama')
-        ->andReturn(whatsappCoreTestPayload('contract_summary', 1));
-    $contract->shouldReceive('menu')->never();
-    $contract->shouldReceive('searchPrompt')->never();
-
-    $stateStore = new WhatsappConversationStateStore(Cache::store());
-    $process = processWhatsappConversationUsecase(
-        coreResponseFormatter: $coreResponseFormatter,
-        conversationState: $stateStore,
-        contract: $contract,
-    );
-
-    $firstResult = $process(new ReceivedMessageInputDTO(
-        message: 'Ibotirama',
-        phone: '5571999999999',
-    ));
-    $state = $stateStore->get('5571999999999');
-
-    $secondResult = $process(new ReceivedMessageInputDTO(
-        message: '2',
-        phone: '5571999999999',
-    ));
-
-    expect($firstResult['intent'])->toBe('municipality_disambiguation')
-        ->and($state?->municipality)->toBe('Ibotirama')
-        ->and($secondResult['intent'])->toBe('contract_summary')
-        ->and($secondResult['reply'])->toBe("Resposta de teste\n\n✅ Consulta concluída.")
-        ->and($stateStore->get('5571999999999'))->toBeNull();
+    expect($process)->toBeInstanceOf(ProcessWhatsappMessageUsecase::class)
+        ->and($process(new ReceivedMessageInputDTO(message: 'Olá', phone: '5571999999999'))['intent'])
+        ->toBe('main_menu');
 });
 
 it('routes the selected municipality extract to the build panel using the stored municipality', function () {
@@ -214,40 +176,6 @@ it('keeps sei process lookup inside the selected build panel route', function ()
         ->and($stateStore->get('5571999999999'))->toBeNull();
 });
 
-it('starts a new interaction from the main menu after a contract search completes', function () {
-    $coreResponseFormatter = conversationCoreResponseFormatter();
-    $coreResponseFormatter->shouldReceive('mainMenu')
-        ->once()
-        ->andReturn(whatsappCoreTestPayload('main_menu'));
-
-    $contract = Mockery::mock(ContractWhatsappMessageServiceInterface::class);
-    $contract->shouldReceive('menu')->once()->andReturn(whatsappCoreTestPayload('contract_menu'));
-    $contract->shouldReceive('searchPrompt')->once()->with(4)->andReturn(whatsappCoreTestPayload('contract_search_prompt'));
-    $contract->shouldReceive('search')
-        ->once()
-        ->with(4, 'Ibotirama')
-        ->andReturn(whatsappCoreTestPayload('contract_summary', 1));
-
-    $stateStore = new WhatsappConversationStateStore(Cache::store());
-    $process = processWhatsappConversationUsecase(
-        coreResponseFormatter: $coreResponseFormatter,
-        conversationState: $stateStore,
-        contract: $contract,
-    );
-
-    $menu = $process(new ReceivedMessageInputDTO(message: '2', phone: '5571999999999'));
-    $prompt = $process(new ReceivedMessageInputDTO(message: '4', phone: '5571999999999'));
-    $result = $process(new ReceivedMessageInputDTO(message: 'Ibotirama', phone: '5571999999999'));
-    $newInteraction = $process(new ReceivedMessageInputDTO(message: 'Olá', phone: '5571999999999'));
-
-    expect($menu['intent'])->toBe('contract_menu')
-        ->and($prompt['intent'])->toBe('contract_search_prompt')
-        ->and($result['intent'])->toBe('contract_summary')
-        ->and($result['reply'])->toBe("Resposta de teste\n\n✅ Consulta concluída.")
-        ->and($stateStore->get('5571999999999'))->toBeNull()
-        ->and($newInteraction['intent'])->toBe('main_menu');
-});
-
 it('starts a clean build panel query after the previous query was reset', function () {
     $coreResponseFormatter = conversationCoreResponseFormatter();
     $coreResponseFormatter->shouldReceive('municipalityDisambiguation')
@@ -302,7 +230,6 @@ it('clears every temporary conversation field after a terminal panel query', fun
     $stateStore->put('5571999999999', new WhatsappConversationStateDTO(
         route: 'build_panel',
         municipality: 'Ibotirama',
-        contractOption: 4,
     ));
     $process = processWhatsappConversationUsecase(
         coreResponseFormatter: $coreResponseFormatter,
@@ -324,7 +251,7 @@ it('closes the conversation and clears the state for an explicit close command',
         ->andReturn(whatsappCoreTestPayload('conversation_closed'));
 
     $stateStore = new WhatsappConversationStateStore(Cache::store());
-    $stateStore->put('5571999999999', new WhatsappConversationStateDTO(route: 'contract_menu'));
+    $stateStore->put('5571999999999', new WhatsappConversationStateDTO(route: 'build_panel'));
     $process = processWhatsappConversationUsecase(
         coreResponseFormatter: $coreResponseFormatter,
         conversationState: $stateStore,
@@ -364,6 +291,18 @@ it('closes the conversation with a thank-you message for main menu option zero',
         ->and($result['reply'])->toContain('Agradecemos por utilizar o Assistente da COTEC!')
         ->and($stateStore->get('5571999999999'))->toBeNull();
 });
+
+it('returns to the main menu on option zero during a panel interaction', function (string $route) {
+    $stateStore = new WhatsappConversationStateStore(Cache::store());
+    $stateStore->put('5571999999999', new WhatsappConversationStateDTO(route: $route, municipality: 'Ibotirama'));
+    $formatter = conversationCoreResponseFormatter();
+    $formatter->shouldReceive('mainMenu')->once()->andReturn(whatsappCoreTestPayload('main_menu'));
+    $process = processWhatsappConversationUsecase(coreResponseFormatter: $formatter, conversationState: $stateStore);
+
+    expect($process(new ReceivedMessageInputDTO(message: '0', phone: '5571999999999'))['intent'])
+        ->toBe('main_menu')
+        ->and($stateStore->get('5571999999999'))->toBeNull();
+})->with(['build_panel', 'municipality_disambiguation']);
 
 it('resets after a panel query with multiple records', function () {
     $coreResponseFormatter = conversationCoreResponseFormatter();
@@ -423,41 +362,6 @@ it('treats the next message as a new interaction after a panel query', function 
         ->and($stateStore->get('5571999999999')?->municipality)->toBe('Ibotirama');
 });
 
-it('resets after every terminal contract query', function (int $option, string $intent) {
-    $coreResponseFormatter = conversationCoreResponseFormatter();
-
-    $contract = Mockery::mock(ContractWhatsappMessageServiceInterface::class);
-    $contract->shouldReceive('search')
-        ->once()
-        ->with($option, 'Salvador')
-        ->andReturn(whatsappCoreTestPayload($intent, 1));
-
-    $stateStore = new WhatsappConversationStateStore(Cache::store());
-    $stateStore->put('5571999999999', new WhatsappConversationStateDTO(
-        route: 'contract_search',
-        contractOption: $option,
-    ));
-    $process = processWhatsappConversationUsecase(
-        coreResponseFormatter: $coreResponseFormatter,
-        conversationState: $stateStore,
-        contract: $contract,
-    );
-
-    $result = $process(new ReceivedMessageInputDTO(
-        message: 'Salvador',
-        phone: '5571999999999',
-    ));
-
-    expect($result['intent'])->toBe($intent)
-        ->and($result['reply'])->toBe("Resposta de teste\n\n✅ Consulta concluída.")
-        ->and($stateStore->get('5571999999999'))->toBeNull();
-})->with([
-    'aditivos' => [1, 'contract_value_additives'],
-    'reajustes' => [2, 'contract_adjustments'],
-    'prazos' => [3, 'contract_execution_deadlines'],
-    'resumo contratual' => [4, 'contract_summary'],
-]);
-
 it('keeps the selected panel route after an intermediate response', function () {
     $coreResponseFormatter = conversationCoreResponseFormatter();
 
@@ -499,7 +403,6 @@ it('resets conversation state without deleting the idempotency reservation', fun
     $stateStore->put('5571999999999', new WhatsappConversationStateDTO(
         route: 'build_panel',
         municipality: 'Ibotirama',
-        contractOption: 4,
     ));
     $process = processWhatsappConversationUsecase(
         buildPanel: $buildPanel,
@@ -523,13 +426,10 @@ it('rejects unknown municipality text without querying or storing disambiguation
     $formatter->shouldReceive('municipalityDisambiguation')->never();
     $buildPanel = Mockery::mock(BuildPanelWhatsappMessageServiceInterface::class);
     $buildPanel->shouldReceive('process')->never();
-    $contract = Mockery::mock(ContractWhatsappMessageServiceInterface::class);
-    $contract->shouldReceive('search')->never();
     $process = processWhatsappConversationUsecase(
         coreResponseFormatter: $formatter,
         conversationState: $stateStore,
         buildPanel: $buildPanel,
-        contract: $contract,
     );
 
     expect($process(new ReceivedMessageInputDTO(message: $message, phone: '5571999999999'))['intent'])
@@ -587,11 +487,9 @@ function processWhatsappConversationUsecase(
     ?BuildPanelWhatsappMessageServiceInterface $buildPanel = null,
     ?WhatsappMessageResponseFormatterInterface $responseFormatter = null,
     ?WhatsappConversationStateStore $conversationState = null,
-    ?ContractWhatsappMessageServiceInterface $contract = null,
 ): ProcessWhatsappMessageUsecase {
     $responseFormatter ??= Mockery::mock(WhatsappMessageResponseFormatterInterface::class);
     $buildPanel ??= Mockery::mock(BuildPanelWhatsappMessageServiceInterface::class);
-    $contract ??= Mockery::mock(ContractWhatsappMessageServiceInterface::class);
     $coreResponseFormatter ??= conversationCoreResponseFormatter();
     $conversationState ??= new WhatsappConversationStateStore(Cache::store());
 
@@ -601,7 +499,6 @@ function processWhatsappConversationUsecase(
         responseFormatter: $responseFormatter,
         coreResponseFormatter: $coreResponseFormatter,
         conversationState: $conversationState,
-        contract: $contract,
         municipalityExtractor: municipalityExtractorForTests(),
         seiProcessRule: new SeiProcessWhatsappMessageInterpretationRule,
     );
@@ -637,47 +534,30 @@ function conversationCoreResponseFormatter(): CoreWhatsappResponseFormatterInter
     return $formatter;
 }
 
-it('keeps invalid contract searches at the selected step', function (int $option, string $message) {
-    $stateStore = new WhatsappConversationStateStore(Cache::store());
-    $formatter = conversationCoreResponseFormatter();
-    $formatter->shouldReceive('mainMenu')->never();
-    $formatter->shouldReceive('queryCompleted')->never();
-    app()->instance(MunicipalityExtractorServiceInterface::class, municipalityExtractorForTests());
-    $process = processWhatsappConversationUsecase(
-        coreResponseFormatter: $formatter,
-        conversationState: $stateStore,
-        contract: app(ContractWhatsappMessageServiceInterface::class),
-    );
-
-    expect($process(new ReceivedMessageInputDTO(message: '2', phone: '5571999999999'))['intent'])
-        ->toBe('contract_menu');
-    expect($process(new ReceivedMessageInputDTO(message: (string) $option, phone: '5571999999999'))['intent'])
-        ->toBe('contract_search_prompt');
-
-    foreach ([$message, $message] as $attempt) {
-        $result = $process(new ReceivedMessageInputDTO(message: $attempt, phone: '5571999999999'));
-
-        expect($result['intent'])->toBe('contract_unknown')
-            ->and($result['reply'])->toBe((new WhatsappContractDefaultReplies)->unknownIntent())
-            ->and($stateStore->get('5571999999999')?->route)->toBe('contract_search')
-            ->and($stateStore->get('5571999999999')?->contractOption)->toBe($option);
-    }
-})->with([
-    [1, 'teste'], [2, 'teste'], [3, 'teste'], [4, 'banana'],
-    [4, 'Construtora XYZ'], [1, '123456'],
-]);
-
-it('shows the existing main menu options for an invalid initial numeric message', function () {
+it('shows the available main menu options for an invalid initial numeric message', function (string $message) {
     $stateStore = new WhatsappConversationStateStore(Cache::store());
     $process = processWhatsappConversationUsecase(
         coreResponseFormatter: new WhatsappCoreResponseFormatter(new WhatsappCoreDefaultReplies, new WhatsappCoreResponsePayloadFactory),
         conversationState: $stateStore,
     );
 
-    $result = $process(new ReceivedMessageInputDTO(message: '123456', phone: '5571999999999'));
+    $result = $process(new ReceivedMessageInputDTO(message: $message, phone: '5571999999999'));
 
-    expect($result['reply'])->toBe((new WhatsappCoreDefaultReplies)->invalidMainMenuOption())
+    expect($result['intent'])->toBe('invalid_main_menu_option')
+        ->and($result['reply'])->toContain('1️⃣ Consultar o Painel de Obras', '0️⃣ Encerrar conversa')
+        ->not->toContain('2️⃣')
         ->and($stateStore->get('5571999999999'))->toBeNull();
+})->with(['2', '123456']);
+
+it('returns to the main menu when a cached conversation route is obsolete', function () {
+    Cache::put('whatsapp:conversation:5571999999999', ['route' => 'obsolete_route', 'obsolete_option' => 4], 1800);
+    $formatter = conversationCoreResponseFormatter();
+    $formatter->shouldReceive('mainMenu')->once()->andReturn(whatsappCoreTestPayload('main_menu'));
+    $process = processWhatsappConversationUsecase(coreResponseFormatter: $formatter);
+
+    expect($process(new ReceivedMessageInputDTO(message: '1', phone: '5571999999999'))['intent'])
+        ->toBe('main_menu')
+        ->and(Cache::has('whatsapp:conversation:5571999999999'))->toBeFalse();
 });
 
 it('allows a municipality after displaying the main menu', function (bool $storedMenu) {
@@ -709,19 +589,7 @@ it('keeps all non-option messages inside the quick selector', function (string $
         expect($process(new ReceivedMessageInputDTO(message: $message, phone: '5571999999999')))->toBe($selector)
             ->and($store->get('5571999999999')?->municipality)->toBe('Salvador');
     });
-})->with(['banana', 'Feira de Santana', 'Olá', '020.4487.2021.0009714-69']);
-
-it('gives the active contract menu priority over global interpretation', function (string $message) {
-    $store = new WhatsappConversationStateStore(Cache::store());
-    $store->put('5571999999999', new WhatsappConversationStateDTO(route: 'contract_menu'));
-    $contract = Mockery::mock(ContractWhatsappMessageServiceInterface::class);
-    $contract->shouldReceive('searchPrompt')->once()->with(0)->andReturn(whatsappCoreTestPayload('contract_unknown'));
-    $process = processWhatsappConversationUsecase(conversationState: $store, contract: $contract);
-
-    expect($process(new ReceivedMessageInputDTO(message: $message, phone: '5571999999999'))['intent'])
-        ->toBe('contract_unknown')
-        ->and($store->get('5571999999999')?->route)->toBe('contract_menu');
-})->with(['Salvador', 'banana', 'Olá', '020.4487.2021.0009714-69']);
+})->with(['2', 'banana', 'Feira de Santana', 'Olá', '020.4487.2021.0009714-69']);
 
 it('opens another quick search immediately after completing the first one', function () {
     $store = new WhatsappConversationStateStore(Cache::store());

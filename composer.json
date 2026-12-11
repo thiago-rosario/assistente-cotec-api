@@ -32,7 +32,6 @@
             "App\\": "app/",
             "App\\BuildPanel\\": "src/BuildPanel/",
             "App\\Core\\": "src/Core/",
-            "App\\Contract\\": "src/Contract/",
             "Database\\Factories\\": "database/factories/",
             "Database\\Seeders\\": "database/seeders/"
         }

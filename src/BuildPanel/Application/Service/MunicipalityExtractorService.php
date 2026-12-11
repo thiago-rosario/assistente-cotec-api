@@ -6,7 +6,6 @@ namespace App\BuildPanel\Application\Service;
 
 use App\BuildPanel\Application\Interfaces\Service\MunicipalityExtractorServiceInterface;
 use App\BuildPanel\Domain\Repository\TechnicalNotebookRepositoryInterface;
-use App\Contract\Infra\Repository\SheetRepository\FindContractRecordsGoogleSheetRepository;
 use Illuminate\Support\Str;
 
 class MunicipalityExtractorService implements MunicipalityExtractorServiceInterface
@@ -26,7 +25,6 @@ class MunicipalityExtractorService implements MunicipalityExtractorServiceInterf
 
     public function __construct(
         private readonly TechnicalNotebookRepositoryInterface $notebooks,
-        private readonly FindContractRecordsGoogleSheetRepository $contracts,
     ) {}
 
     public function extract(string $message): ?string
@@ -55,23 +53,13 @@ class MunicipalityExtractorService implements MunicipalityExtractorServiceInterf
 
     private function matchAvailableMunicipality(string $municipality): ?string
     {
-        $municipalities = [];
-
-        foreach ($this->notebooks->all() as $notebook) {
-            $municipalities[] = $notebook->municipality;
-        }
-
-        foreach ($this->contracts->findAll() as $contract) {
-            $municipalities = [...$municipalities, ...$contract->municipalities];
-        }
-
         $availableMunicipalities = [];
 
-        foreach ($municipalities as $availableMunicipality) {
-            $normalized = $this->normalizeMunicipality($availableMunicipality);
+        foreach ($this->notebooks->all() as $notebook) {
+            $normalized = $this->normalizeMunicipality($notebook->municipality);
 
             if ($normalized !== '') {
-                $availableMunicipalities[$normalized] ??= trim($availableMunicipality);
+                $availableMunicipalities[$normalized] ??= trim($notebook->municipality);
             }
         }
 

@@ -36,14 +36,6 @@ trait BuildsWhatsappConversationResponseTrait
     }
 
     /**
-     * @param  array<string, mixed>  $response
-     */
-    private function isTerminalResponse(array $response): bool
-    {
-        return WhatsappTerminalIntentEnum::fromResponse($response) !== null;
-    }
-
-    /**
      * @return array{reply: string, intent: string, total: int, data: list<mixed>, filters: array<string, mixed>}
      */
     private function mainMenu(?string $phone): array
@@ -68,7 +60,6 @@ trait BuildsWhatsappConversationResponseTrait
     {
         return $this->coreResponseFormatter !== null
             && $this->conversationState !== null
-            && $this->contract !== null
             && $this->municipalityExtractor !== null
             && $this->seiProcessRule !== null;
     }

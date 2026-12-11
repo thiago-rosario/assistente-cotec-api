@@ -76,14 +76,14 @@ it('rejects ambiguous and short fuzzy matches but prioritizes exact matches', fu
         ->and($extractor->extract('Uma'))->toBeNull();
 });
 
-it('uses contract municipalities and deduplicates normalized names across sources', function () {
-    $extractor = municipalityExtractorForTests(['Várzea Grande'], ['VARZEA GRANDE', 'Ibotirama']);
+it('deduplicates normalized municipality names from the technical notebook', function () {
+    $extractor = municipalityExtractorForTests(['Várzea Grande', 'VARZEA GRANDE', 'Ibotirama']);
 
     expect($extractor->extract('Varzia grande'))->toBe('Várzea Grande')
         ->and($extractor->extract('Ibotirama'))->toBe('Ibotirama')
         ->and($extractor->extract('Ibotiramo'))->toBe('Ibotirama');
 });
 
-it('rejects municipalities when the available sources are empty', function () {
-    expect(municipalityExtractorForTests([], [])->extract('Varzea Grande'))->toBeNull();
+it('rejects municipalities when the technical notebook is empty', function () {
+    expect(municipalityExtractorForTests([])->extract('Varzea Grande'))->toBeNull();
 });

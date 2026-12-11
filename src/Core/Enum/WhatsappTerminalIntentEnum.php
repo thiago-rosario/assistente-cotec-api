@@ -8,14 +8,6 @@ enum WhatsappTerminalIntentEnum: string
 {
     case SearchTechnicalNotebook = 'search_technical_notebook';
 
-    case ContractValueAdditives = 'contract_value_additives';
-
-    case ContractAdjustments = 'contract_adjustments';
-
-    case ContractExecutionDeadlines = 'contract_execution_deadlines';
-
-    case ContractSummary = 'contract_summary';
-
     /**
      * @param  array<string, mixed>  $response
      */
