@@ -12,8 +12,7 @@ Principais capacidades:
 - Normalizar webhooks da EditaCódigo e aliases legados para `ReceivedMessageInputDTO`.
 - Enfileirar o processamento e retornar `202 Accepted` rapidamente.
 - Enviar respostas ao WhatsApp via `POST {EDITACODIGO_BOT_WEBHOOK_URL}`.
-- Interpretar mensagens com regras diretas e OpenAI.
-- Consultar Google Sheets por caderno técnico.
+- Reconhecer municípios em mensagens e consultar o extrato de obras no Google Sheets.
 - Expor endpoints REST para buscas em planilhas.
 - Padronizar respostas no formato JSend.
 
@@ -34,7 +33,7 @@ Principais capacidades:
 O projeto separa a aplicação nos módulos `src/Core` e `src/BuildPanel`, mantendo as camadas:
 
 - `Core`: fluxo de entrada do WhatsApp, webhooks, jobs, envio de respostas e integrações compartilhadas.
-- `BuildPanel`: interpretação e consulta do Painel de Obras, com seus DTOs, regras, use cases, repositórios e formatadores.
+- `BuildPanel`: consulta e formatação do extrato de obras por município para o WhatsApp.
 - Cada módulo organiza `Domain`, `Application` e `Infra` conforme a responsabilidade.
 
 O container de dependências é configurado pelos providers `CoreServiceProvider` e `BuildPanelServiceProvider`, registrados em `bootstrap/providers.php`.
@@ -55,22 +54,16 @@ flowchart TD
     H --> I[ProcessIncomingWhatsappWebhookUsecase]
     I --> J[ProcessWhatsappMessageUsecase]
 
-    J --> K[OpenAI interpreta a intenção quando regras diretas não resolvem]
+    J --> K[BuildPanelWhatsappMessageAdapter]
+    K --> M[SearchTechnicalNotebookUsecase]
+    M --> L{Município reconhecido?}
 
-    K --> L{Qual intenção foi identificada?}
-
-    L -->|Buscar Caderno Técnico| M[SearchTechnicalNotebookUsecase]
-    L -->|Intenção desconhecida| Q[Resposta padrão solicitando mais detalhes]
-
-    M --> R[Repositório consulta Google Sheets]
-
-    R --> S[Entidade de domínio da planilha]
-    S --> T[Adapter normaliza os dados]
-    T --> U[Formatter monta resposta amigável]
-
-    Q --> U
+    L -->|Sim| R[Repositório consulta as obras do município no Google Sheets]
+    L -->|Não| Q[Resposta orienta o envio do nome do município]
+    R --> U[Formatter monta o extrato consolidado]
 
     U --> V[WhatsappMessageSenderInterface]
+    Q --> V
     V --> W[EditaCodigoWhatsappMessageSender]
     W --> Y[POST https://host.docker.internal:8443/]
     Y --> Z[EditaCódigo envia resposta no WhatsApp]
@@ -83,7 +76,6 @@ flowchart TD
 | --- | --- | --- |
 | `GET` | `/api/google-sheet` | Lê dados de uma planilha configurada. |
 | `GET` | `/api/google-sheets/{sheetId}/search` | Busca genérica por planilha. |
-| `GET` | `/api/technical-notebooks/search` | Busca cadernos técnicos. |
 | `POST` | `/api/whatsapp/messages` | Aceita uma mensagem recebida pelo WhatsApp, normaliza e despacha o processamento assíncrono. |
 
 ## Configuração
@@ -98,8 +90,6 @@ Variáveis importantes:
 
 - `APP_PORT`: porta local usada pela aplicação, padrão `4200`.
 - `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`: conexão PostgreSQL.
-- `OPENAI_API_KEY`: chave usada para interpretar intenções de mensagens.
-- `OPENAI_ORGANIZATION` e `OPENAI_PROJECT`: opcionais, conforme configuração da conta OpenAI.
 - `GOOGLE_SHEETS_COTEC_SPREADSHEET_ID`: ID da planilha principal da COTEC.
 - `EDITACODIGO_BOT_WEBHOOK_URL`: endpoint local do bot EditaCódigo para envio de respostas, padrão `https://host.docker.internal:8443/`.
 - `EDITACODIGO_BOT_USER`: usuário configurado no bot EditaCódigo.
@@ -231,6 +221,4 @@ vendor/bin/pint --dirty --format agent
 
 ## Estrutura de dados
 
-A fonte principal de dados é o Google Sheets. Os gateways em `src/Core/Infra/Repository/Gateway` acessam os dados e o repositório em `src/Core/Infra/Repository/SheetRepository` aplica buscas específicas por campos como processo, município, força e região.
-
-Os mappers em `src/Core/Infra/Mapper` normalizam linhas de planilha para entidades e DTOs usados pelos casos de uso. As respostas são montadas por `WhatsappMessageResponseFormatter`, limitando os primeiros resultados e orientando o usuário a refinar a busca quando houver muitos registros.
+O BuildPanel lê a aba configurada com a chave `caderno-tecnico` no Google Sheets. O repositório em `src/BuildPanel/Infra/Repository` delega a leitura da aba e o filtro por município. O `TechnicalNotebookSheetMapper` converte as linhas em registros tipados e o `WhatsappMessageResponseFormatter` reúne todos os registros retornados em um extrato.
