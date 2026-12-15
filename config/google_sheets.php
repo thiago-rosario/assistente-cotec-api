@@ -41,4 +41,15 @@ return [
             ],
         ],
     ],
+
+    'finance_spreadsheet' => [
+        'spreadsheet_id' => env('GOOGLE_SHEETS_FINANCE_SPREADSHEET_ID', '1BhcLSzDUpY2alY2yy-GcJlUerPcdA8iZgl7XSWYtiKE'),
+
+        'sheets' => [
+            1483209858 => [
+                'key' => 'fiplan',
+                'name' => 'FIPLAN',
+            ],
+        ],
+    ],
 ];
