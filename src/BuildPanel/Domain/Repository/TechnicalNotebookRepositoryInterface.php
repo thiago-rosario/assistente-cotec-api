@@ -21,6 +21,11 @@ interface TechnicalNotebookRepositoryInterface
     public function claimStages(): array;
 
     /**
+     * @return array<int, mixed> Raw rows in source order.
+     */
+    public function buildInaugurationRecords(): array;
+
+    /**
      * Retorna os dados do caderno técnico de um município.
      *
      * @return list<TechnicalNotebookEntity>

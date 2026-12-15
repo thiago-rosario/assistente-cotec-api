@@ -4,14 +4,18 @@ declare(strict_types=1);
 
 namespace App\BuildPanel\Infra\Mapper;
 
+use App\BuildPanel\Application\Exception\BuildInaugurationColumnsNotFoundException;
 use App\BuildPanel\Application\Interfaces\Mapper\TechnicalNotebookSheetMapperInterface;
 use App\BuildPanel\Domain\Entity\TechnicalNotebookEntity;
+use App\BuildPanel\Domain\ValueObject\TechnicalNotebookInauguration;
 use App\BuildPanel\Infra\Trait\CastsSpreadsheetValues;
+use App\BuildPanel\Infra\Trait\NormalizesGoogleSheetText;
 use Illuminate\Support\Str;
 
 class TechnicalNotebookSheetMapper implements TechnicalNotebookSheetMapperInterface
 {
     use CastsSpreadsheetValues;
+    use NormalizesGoogleSheetText;
 
     public function fromRow(array $row): TechnicalNotebookEntity
     {
@@ -50,5 +54,66 @@ class TechnicalNotebookSheetMapper implements TechnicalNotebookSheetMapperInterf
         $stage = Str::upper(Str::trim((string) $cell));
 
         return $stage === '' ? null : $stage;
+    }
+
+    public function fromBuildInaugurationRows(array $rows): array
+    {
+        $hasHeader = false;
+        $records = [];
+
+        foreach ($rows as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+
+            if ($this->isHeaderRow($row)) {
+                $hasHeader = true;
+
+                continue;
+            }
+
+            if (! $hasHeader) {
+                continue;
+            }
+
+            $record = $this->fromBuildInaugurationCells($row[0] ?? null, $row[1] ?? null);
+
+            if ($record->buildStatus !== null || $record->inaugurationDate !== null) {
+                $records[] = $record;
+            }
+        }
+
+        if (! $hasHeader) {
+            throw new BuildInaugurationColumnsNotFoundException;
+        }
+
+        return $records;
+    }
+
+    public function fromBuildInaugurationCells(mixed $buildStatus, mixed $inaugurationDate): TechnicalNotebookInauguration
+    {
+        $status = is_string($buildStatus) ? Str::upper(Str::squish($buildStatus) ?? $buildStatus) : '';
+        $date = is_string($inaugurationDate)
+            ? trim(preg_replace('/\s+/u', ' ', $inaugurationDate) ?? $inaugurationDate, ' ')
+            : $inaugurationDate;
+
+        return new TechnicalNotebookInauguration(
+            buildStatus: $status === '' ? null : $status,
+            inaugurationDate: $date === '' ? null : $date,
+        );
+    }
+
+    /**
+     * @param  array<int, mixed>  $row
+     */
+    private function isHeaderRow(array $row): bool
+    {
+        $status = $row[0] ?? null;
+        $date = $row[1] ?? null;
+
+        return is_string($status)
+            && $this->normalize($status) === 'status de obra'
+            && is_string($date)
+            && in_array($this->normalize($date), ['data de inauguracao', 'data inauguracao'], true);
     }
 }
