@@ -60,7 +60,6 @@ trait BuildsWhatsappConversationResponseTrait
     {
         return $this->coreResponseFormatter !== null
             && $this->conversationState !== null
-            && $this->municipalityExtractor !== null
-            && $this->seiProcessRule !== null;
+            && $this->municipalityExtractor !== null;
     }
 }

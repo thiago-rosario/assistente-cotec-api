@@ -1,13 +1,11 @@
 <?php
 
-use App\BuildPanel\Application\DTO\WhatsappMessageInterpretationDTO;
-use App\BuildPanel\Application\Interfaces\Adapter\WhatsappMessageSearchAdapterInterface;
-use App\BuildPanel\Application\Interfaces\Service\AcceptedWhatsappMessageInterpretationServiceInterface;
-use App\BuildPanel\Application\Interfaces\Service\ResolveWhatsappMessageInterpretationServiceInterface;
-use App\BuildPanel\Application\Service\BuildPanelWhatsappMessageService;
+declare(strict_types=1);
+
+use App\BuildPanel\Application\Interfaces\Adapter\BuildPanelWhatsappMessageAdapterInterface;
+use App\BuildPanel\Application\Interfaces\Service\WhatsappMessageResponseFormatterInterface;
 use App\Core\Application\DTO\ReceivedMessageInputDTO;
 use App\Core\Application\Interfaces\Service\GreetingMessageMatcherServiceInterface;
-use App\Core\Application\Interfaces\Service\WhatsappMessageResponseFormatterInterface;
 use App\Core\Application\Usecase\ProcessWhatsappMessageUsecase;
 use Google\Service\Exception as GoogleServiceException;
 use GuzzleHttp\Exception\ConnectException;
@@ -19,455 +17,164 @@ use Tests\TestCase;
 
 uses(TestCase::class);
 
-it('answers greeting messages without resolving interpretation or searching records', function () {
+it('answers greeting messages without invoking the build panel', function () {
     $greetingMatcher = Mockery::mock(GreetingMessageMatcherServiceInterface::class);
-    $greetingMatcher->shouldReceive('matches')
-        ->once()
-        ->with('Olá!')
-        ->andReturnTrue();
-
-    $resolveInterpretation = Mockery::mock(ResolveWhatsappMessageInterpretationServiceInterface::class);
-    $resolveInterpretation->shouldReceive('__invoke')->never();
-
-    $searchAdapter = Mockery::mock(WhatsappMessageSearchAdapterInterface::class);
-    $searchAdapter->shouldReceive('search')->never();
-
+    $greetingMatcher->shouldReceive('matches')->once()->with('Olá!')->andReturnTrue();
+    $buildPanel = Mockery::mock(BuildPanelWhatsappMessageAdapterInterface::class);
+    $buildPanel->shouldReceive('process')->never();
     $responseFormatter = Mockery::mock(WhatsappMessageResponseFormatterInterface::class);
-    $responseFormatter->shouldReceive('greeting')
-        ->once()
-        ->andReturn([
-            'reply' => 'Oi! Posso ajudar com consultas por número do processo, município, força, região ou situação.',
-            'intent' => 'greeting',
-            'total' => 0,
-            'data' => [],
-            'filters' => [],
-        ]);
+    $response = whatsappMessageProcessingReply('greeting', 'Envie o nome do município para consultar o extrato de obras.');
+    $responseFormatter->shouldReceive('greeting')->once()->andReturn($response);
+    $usecase = new ProcessWhatsappMessageUsecase($greetingMatcher, $buildPanel, $responseFormatter);
 
-    $result = (processWhatsappMessageUsecase(
-        greetingMatcher: $greetingMatcher,
-        resolveInterpretation: $resolveInterpretation,
-        searchAdapter: $searchAdapter,
-        responseFormatter: $responseFormatter,
-        service: acceptedWhatsappMessageInterpretationServiceMock(),
-    ))(new ReceivedMessageInputDTO(message: 'Olá!'));
+    $result = $usecase(new ReceivedMessageInputDTO(message: 'Olá!'));
 
-    expect($result['intent'])->toBe('greeting');
+    expect($result)->toBe($response);
 });
 
-it('searches and formats resolved whatsapp message interpretations', function () {
+it('returns the build panel response for a municipality message', function () {
+    $message = 'Quero consultar Antas';
     $greetingMatcher = Mockery::mock(GreetingMessageMatcherServiceInterface::class);
-    $greetingMatcher->shouldReceive('matches')
-        ->once()
-        ->with('Quero consultar Antas')
-        ->andReturnFalse();
-
-    $interpretation = new WhatsappMessageInterpretationDTO(
-        intent: 'search_technical_notebook',
-        filters: ['municipality' => 'Antas'],
-    );
-
-    $resolveInterpretation = Mockery::mock(ResolveWhatsappMessageInterpretationServiceInterface::class);
-    $resolveInterpretation->shouldReceive('__invoke')
-        ->once()
-        ->with('Quero consultar Antas')
-        ->andReturn($interpretation);
-
-    $searchResult = [
-        'term' => null,
+    $greetingMatcher->shouldReceive('matches')->once()->with($message)->andReturnFalse();
+    $buildPanel = Mockery::mock(BuildPanelWhatsappMessageAdapterInterface::class);
+    $response = [
+        'reply' => 'Encontrei 1 registro para o município ANTAS.',
+        'intent' => 'search_technical_notebook',
         'total' => 1,
-        'data' => [
-            [
-                'process' => '020.4487.2021.0009714-69',
-                'municipality' => 'ANTAS',
-            ],
-        ],
+        'data' => [['municipality' => 'ANTAS']],
+        'filters' => ['municipality' => 'Antas'],
     ];
-
-    $searchAdapter = Mockery::mock(WhatsappMessageSearchAdapterInterface::class);
-    $searchAdapter->shouldReceive('search')
-        ->once()
-        ->with('search_technical_notebook', ['municipality' => 'Antas'])
-        ->andReturn($searchResult);
-
+    $buildPanel->shouldReceive('process')->once()->with($message)->andReturn($response);
     $responseFormatter = Mockery::mock(WhatsappMessageResponseFormatterInterface::class);
-    $responseFormatter->shouldReceive('format')
-        ->once()
-        ->with('search_technical_notebook', ['municipality' => 'Antas'], $searchResult)
-        ->andReturn([
-            'reply' => 'Encontrei 1 registro para o município ANTAS.',
-            'intent' => 'search_technical_notebook',
-            'total' => 1,
-            'data' => $searchResult['data'],
-            'filters' => ['municipality' => 'Antas'],
-        ]);
+    $usecase = new ProcessWhatsappMessageUsecase($greetingMatcher, $buildPanel, $responseFormatter);
 
-    $result = (processWhatsappMessageUsecase(
-        greetingMatcher: $greetingMatcher,
-        resolveInterpretation: $resolveInterpretation,
-        searchAdapter: $searchAdapter,
-        responseFormatter: $responseFormatter,
-        service: acceptedWhatsappMessageInterpretationServiceMock(
-            accepts: true,
-            intent: 'search_technical_notebook',
-            filters: ['municipality' => 'Antas'],
-        ),
-    ))(new ReceivedMessageInputDTO(message: 'Quero consultar Antas'));
+    $result = $usecase(new ReceivedMessageInputDTO(message: $message));
 
-    expect($result)
-        ->toHaveKey('reply', 'Encontrei 1 registro para o município ANTAS.')
-        ->and($result['filters'])->toBe(['municipality' => 'Antas']);
+    expect($result)->toBe($response);
 });
 
-it('returns unknown response when interpretation stays unknown', function () {
+it('returns the unknown response from the build panel for unsupported requests', function (string $message) {
     $greetingMatcher = Mockery::mock(GreetingMessageMatcherServiceInterface::class);
-    $greetingMatcher->shouldReceive('matches')
-        ->once()
-        ->with('Qual é a previsão do tempo?')
-        ->andReturnFalse();
-
-    $resolveInterpretation = Mockery::mock(ResolveWhatsappMessageInterpretationServiceInterface::class);
-    $resolveInterpretation->shouldReceive('__invoke')
-        ->once()
-        ->with('Qual é a previsão do tempo?')
-        ->andReturn(new WhatsappMessageInterpretationDTO(intent: 'unknown'));
-
-    $searchAdapter = Mockery::mock(WhatsappMessageSearchAdapterInterface::class);
-    $searchAdapter->shouldReceive('search')->never();
-
+    $greetingMatcher->shouldReceive('matches')->once()->with($message)->andReturnFalse();
+    $buildPanel = Mockery::mock(BuildPanelWhatsappMessageAdapterInterface::class);
+    $response = whatsappMessageProcessingReply('unknown', 'Envie o nome do município.');
+    $buildPanel->shouldReceive('process')->once()->with($message)->andReturn($response);
     $responseFormatter = Mockery::mock(WhatsappMessageResponseFormatterInterface::class);
-    $responseFormatter->shouldReceive('unknownIntent')
-        ->once()
-        ->andReturn([
-            'reply' => 'Não consegui identificar exatamente qual consulta você deseja fazer.',
-            'intent' => 'unknown',
-            'total' => 0,
-            'data' => [],
-            'filters' => [],
-        ]);
+    $usecase = new ProcessWhatsappMessageUsecase($greetingMatcher, $buildPanel, $responseFormatter);
 
-    $result = (processWhatsappMessageUsecase(
-        greetingMatcher: $greetingMatcher,
-        resolveInterpretation: $resolveInterpretation,
-        searchAdapter: $searchAdapter,
-        responseFormatter: $responseFormatter,
-        service: acceptedWhatsappMessageInterpretationServiceMock(),
-    ))(new ReceivedMessageInputDTO(message: 'Qual é a previsão do tempo?'));
+    $result = $usecase(new ReceivedMessageInputDTO(message: $message));
 
-    expect($result['intent'])->toBe('unknown');
-});
+    expect($result)->toBe($response);
+})->with(['Qual é a previsão do tempo?', 'Quero consultar por força PC']);
 
-it('does not search technical notebooks without municipality or sei process filters', function () {
-    $greetingMatcher = Mockery::mock(GreetingMessageMatcherServiceInterface::class);
-    $greetingMatcher->shouldReceive('matches')
-        ->once()
-        ->with('Quero consultar por força PC')
-        ->andReturnFalse();
-
-    $resolveInterpretation = Mockery::mock(ResolveWhatsappMessageInterpretationServiceInterface::class);
-    $resolveInterpretation->shouldReceive('__invoke')
-        ->once()
-        ->with('Quero consultar por força PC')
-        ->andReturn(new WhatsappMessageInterpretationDTO(
-            intent: 'search_technical_notebook',
-            filters: ['force' => 'PC'],
-        ));
-
-    $searchAdapter = Mockery::mock(WhatsappMessageSearchAdapterInterface::class);
-    $searchAdapter->shouldReceive('search')->never();
-
-    $responseFormatter = Mockery::mock(WhatsappMessageResponseFormatterInterface::class);
-    $responseFormatter->shouldReceive('unknownIntent')
-        ->once()
-        ->andReturn([
-            'reply' => 'Não consegui identificar exatamente qual consulta você deseja fazer.',
-            'intent' => 'unknown',
-            'total' => 0,
-            'data' => [],
-            'filters' => [],
-        ]);
-
-    $result = (processWhatsappMessageUsecase(
-        greetingMatcher: $greetingMatcher,
-        resolveInterpretation: $resolveInterpretation,
-        searchAdapter: $searchAdapter,
-        responseFormatter: $responseFormatter,
-        service: acceptedWhatsappMessageInterpretationServiceMock(
-            accepts: false,
-            intent: 'search_technical_notebook',
-            filters: ['force' => 'PC'],
-        ),
-    ))(new ReceivedMessageInputDTO(message: 'Quero consultar por força PC'));
-
-    expect($result['intent'])->toBe('unknown');
-});
-
-it('handles messages without text content in php without resolving interpretation', function () {
+it('handles messages without text content without invoking the build panel', function () {
     $greetingMatcher = Mockery::mock(GreetingMessageMatcherServiceInterface::class);
     $greetingMatcher->shouldReceive('matches')->never();
-
-    $resolveInterpretation = Mockery::mock(ResolveWhatsappMessageInterpretationServiceInterface::class);
-    $resolveInterpretation->shouldReceive('__invoke')->never();
-
-    $searchAdapter = Mockery::mock(WhatsappMessageSearchAdapterInterface::class);
-    $searchAdapter->shouldReceive('search')->never();
-
+    $buildPanel = Mockery::mock(BuildPanelWhatsappMessageAdapterInterface::class);
+    $buildPanel->shouldReceive('process')->never();
     $responseFormatter = Mockery::mock(WhatsappMessageResponseFormatterInterface::class);
-    $responseFormatter->shouldReceive('unsupportedMessageContent')
-        ->once()
-        ->andReturn([
-            'reply' => 'Recebi sua mensagem, mas não consegui ler conteúdo em texto.',
-            'intent' => 'unsupported_message_content',
-            'total' => 0,
-            'data' => [],
-            'filters' => [],
-        ]);
+    $response = whatsappMessageProcessingReply('unsupported_message_content', 'Recebi sua mensagem, mas não consegui ler conteúdo em texto.');
+    $responseFormatter->shouldReceive('unsupportedMessageContent')->once()->andReturn($response);
+    $usecase = new ProcessWhatsappMessageUsecase($greetingMatcher, $buildPanel, $responseFormatter);
 
-    $result = (processWhatsappMessageUsecase(
-        greetingMatcher: $greetingMatcher,
-        resolveInterpretation: $resolveInterpretation,
-        searchAdapter: $searchAdapter,
-        responseFormatter: $responseFormatter,
-        service: acceptedWhatsappMessageInterpretationServiceMock(),
-    ))(new ReceivedMessageInputDTO(message: ''));
+    $result = $usecase(new ReceivedMessageInputDTO(message: ''));
 
-    expect($result['intent'])->toBe('unsupported_message_content');
+    expect($result)->toBe($response);
 });
 
-it('returns rate limited response without reporting when openai limit is exceeded', function () {
+it('returns a rate limited response without reporting when a rate limit exception occurs', function () {
     $exceptionHandler = Mockery::mock(ExceptionHandler::class);
     $exceptionHandler->shouldReceive('report')->never();
     app()->instance(ExceptionHandler::class, $exceptionHandler);
 
+    $message = 'Quero consultar Antas';
     $greetingMatcher = Mockery::mock(GreetingMessageMatcherServiceInterface::class);
-    $greetingMatcher->shouldReceive('matches')
-        ->once()
-        ->with('Quero consultar Antas')
-        ->andReturnFalse();
-
-    $resolveInterpretation = Mockery::mock(ResolveWhatsappMessageInterpretationServiceInterface::class);
-    $resolveInterpretation->shouldReceive('__invoke')
-        ->once()
-        ->with('Quero consultar Antas')
+    $greetingMatcher->shouldReceive('matches')->once()->with($message)->andReturnFalse();
+    $buildPanel = Mockery::mock(BuildPanelWhatsappMessageAdapterInterface::class);
+    $buildPanel->shouldReceive('process')->once()->with($message)
         ->andThrow(new RateLimitException(Mockery::mock(ResponseInterface::class)));
-
-    $searchAdapter = Mockery::mock(WhatsappMessageSearchAdapterInterface::class);
-    $searchAdapter->shouldReceive('search')->never();
-
     $responseFormatter = Mockery::mock(WhatsappMessageResponseFormatterInterface::class);
-    $responseFormatter->shouldReceive('rateLimited')
-        ->once()
-        ->andReturn([
-            'reply' => 'Recebi sua mensagem, mas o serviço de interpretação está temporariamente no limite.',
-            'intent' => 'rate_limited',
-            'total' => 0,
-            'data' => [],
-            'filters' => [],
-        ]);
+    $response = whatsappMessageProcessingReply('rate_limited', 'Tente novamente em alguns instantes.');
+    $responseFormatter->shouldReceive('rateLimited')->once()->andReturn($response);
+    $usecase = new ProcessWhatsappMessageUsecase($greetingMatcher, $buildPanel, $responseFormatter);
 
-    $result = (processWhatsappMessageUsecase(
-        greetingMatcher: $greetingMatcher,
-        resolveInterpretation: $resolveInterpretation,
-        searchAdapter: $searchAdapter,
-        responseFormatter: $responseFormatter,
-        service: acceptedWhatsappMessageInterpretationServiceMock(),
-    ))(new ReceivedMessageInputDTO(message: 'Quero consultar Antas'));
+    $result = $usecase(new ReceivedMessageInputDTO(message: $message));
 
-    expect($result['intent'])->toBe('rate_limited');
+    expect($result)->toBe($response);
 });
 
-it('returns data source unavailable response when external search cannot connect', function () {
+it('returns a data source unavailable response when the search cannot connect', function () {
     $exceptionHandler = Mockery::mock(ExceptionHandler::class);
     $exceptionHandler->shouldReceive('report')->never();
     app()->instance(ExceptionHandler::class, $exceptionHandler);
 
+    $message = 'Quero consultar Antas';
     $greetingMatcher = Mockery::mock(GreetingMessageMatcherServiceInterface::class);
-    $greetingMatcher->shouldReceive('matches')
-        ->once()
-        ->with('030.2647.2023.0170476-39')
-        ->andReturnFalse();
-
-    $resolveInterpretation = Mockery::mock(ResolveWhatsappMessageInterpretationServiceInterface::class);
-    $resolveInterpretation->shouldReceive('__invoke')
-        ->once()
-        ->with('030.2647.2023.0170476-39')
-        ->andReturn(new WhatsappMessageInterpretationDTO(
-            intent: 'search_technical_notebook',
-            filters: ['process' => '030.2647.2023.0170476-39'],
-        ));
-
-    $searchAdapter = Mockery::mock(WhatsappMessageSearchAdapterInterface::class);
-    $searchAdapter->shouldReceive('search')
-        ->once()
-        ->with('search_technical_notebook', ['process' => '030.2647.2023.0170476-39'])
+    $greetingMatcher->shouldReceive('matches')->once()->with($message)->andReturnFalse();
+    $buildPanel = Mockery::mock(BuildPanelWhatsappMessageAdapterInterface::class);
+    $buildPanel->shouldReceive('process')->once()->with($message)
         ->andThrow(new ConnectException('Could not resolve host.', new Request('GET', 'https://sheets.googleapis.com')));
-
     $responseFormatter = Mockery::mock(WhatsappMessageResponseFormatterInterface::class);
-    $responseFormatter->shouldReceive('dataSourceUnavailable')
-        ->once()
-        ->andReturn([
-            'reply' => 'Entendi sua consulta, mas não consegui acessar a fonte de dados agora.',
-            'intent' => 'data_source_unavailable',
-            'total' => 0,
-            'data' => [],
-            'filters' => [],
-        ]);
+    $response = whatsappMessageProcessingReply('data_source_unavailable', 'Entendi sua consulta, mas não consegui acessar a fonte de dados agora.');
+    $responseFormatter->shouldReceive('dataSourceUnavailable')->once()->andReturn($response);
+    $usecase = new ProcessWhatsappMessageUsecase($greetingMatcher, $buildPanel, $responseFormatter);
 
-    $result = (processWhatsappMessageUsecase(
-        greetingMatcher: $greetingMatcher,
-        resolveInterpretation: $resolveInterpretation,
-        searchAdapter: $searchAdapter,
-        responseFormatter: $responseFormatter,
-        service: acceptedWhatsappMessageInterpretationServiceMock(
-            accepts: true,
-            intent: 'search_technical_notebook',
-            filters: ['process' => '030.2647.2023.0170476-39'],
-        ),
-    ))(new ReceivedMessageInputDTO(message: '030.2647.2023.0170476-39'));
+    $result = $usecase(new ReceivedMessageInputDTO(message: $message));
 
-    expect($result['intent'])->toBe('data_source_unavailable');
+    expect($result)->toBe($response);
 });
 
-it('returns data source unavailable response and reports when google sheets rejects credentials', function () {
+it('returns a data source unavailable response and reports when Google Sheets rejects credentials', function () {
+    $exception = new GoogleServiceException('Invalid credentials.', 400);
     $exceptionHandler = Mockery::mock(ExceptionHandler::class);
-    $exceptionHandler->shouldReceive('report')
-        ->once()
-        ->with(Mockery::type(GoogleServiceException::class));
+    $exceptionHandler->shouldReceive('report')->once()->with($exception);
+    app()->instance(ExceptionHandler::class, $exceptionHandler);
+
+    $message = 'ANDARAÍ';
+    $greetingMatcher = Mockery::mock(GreetingMessageMatcherServiceInterface::class);
+    $greetingMatcher->shouldReceive('matches')->once()->with($message)->andReturnFalse();
+    $buildPanel = Mockery::mock(BuildPanelWhatsappMessageAdapterInterface::class);
+    $buildPanel->shouldReceive('process')->once()->with($message)->andThrow($exception);
+    $responseFormatter = Mockery::mock(WhatsappMessageResponseFormatterInterface::class);
+    $response = whatsappMessageProcessingReply('data_source_unavailable', 'Entendi sua consulta, mas não consegui acessar a fonte de dados agora.');
+    $responseFormatter->shouldReceive('dataSourceUnavailable')->once()->andReturn($response);
+    $usecase = new ProcessWhatsappMessageUsecase($greetingMatcher, $buildPanel, $responseFormatter);
+
+    $result = $usecase(new ReceivedMessageInputDTO(message: $message));
+
+    expect($result)->toBe($response);
+});
+
+it('returns a generic error response and reports when processing fails', function () {
+    $exception = new RuntimeException('Unexpected failure.');
+    $exceptionHandler = Mockery::mock(ExceptionHandler::class);
+    $exceptionHandler->shouldReceive('report')->once()->with($exception);
     app()->instance(ExceptionHandler::class, $exceptionHandler);
 
     $greetingMatcher = Mockery::mock(GreetingMessageMatcherServiceInterface::class);
-    $greetingMatcher->shouldReceive('matches')
-        ->once()
-        ->with('ANDARAÍ')
-        ->andReturnFalse();
-
-    $resolveInterpretation = Mockery::mock(ResolveWhatsappMessageInterpretationServiceInterface::class);
-    $resolveInterpretation->shouldReceive('__invoke')
-        ->once()
-        ->with('ANDARAÍ')
-        ->andReturn(new WhatsappMessageInterpretationDTO(
-            intent: 'search_technical_notebook',
-            filters: ['municipality' => 'ANDARAÍ'],
-        ));
-
-    $googleException = new GoogleServiceException(
-        '{"error":"invalid_grant","error_description":"Invalid JWT Signature."}',
-        400,
-    );
-
-    $searchAdapter = Mockery::mock(WhatsappMessageSearchAdapterInterface::class);
-    $searchAdapter->shouldReceive('search')
-        ->once()
-        ->with('search_technical_notebook', ['municipality' => 'ANDARAÍ'])
-        ->andThrow($googleException);
-
+    $greetingMatcher->shouldReceive('matches')->once()->andThrow($exception);
+    $buildPanel = Mockery::mock(BuildPanelWhatsappMessageAdapterInterface::class);
+    $buildPanel->shouldReceive('process')->never();
     $responseFormatter = Mockery::mock(WhatsappMessageResponseFormatterInterface::class);
-    $responseFormatter->shouldReceive('dataSourceUnavailable')
-        ->once()
-        ->andReturn([
-            'reply' => 'Entendi sua consulta, mas não consegui acessar a fonte de dados agora.',
-            'intent' => 'data_source_unavailable',
-            'total' => 0,
-            'data' => [],
-            'filters' => [],
-        ]);
+    $response = whatsappMessageProcessingReply('error', 'Não consegui processar sua solicitação agora.');
+    $responseFormatter->shouldReceive('error')->once()->andReturn($response);
+    $usecase = new ProcessWhatsappMessageUsecase($greetingMatcher, $buildPanel, $responseFormatter);
 
-    $result = (processWhatsappMessageUsecase(
-        greetingMatcher: $greetingMatcher,
-        resolveInterpretation: $resolveInterpretation,
-        searchAdapter: $searchAdapter,
-        responseFormatter: $responseFormatter,
-        service: acceptedWhatsappMessageInterpretationServiceMock(
-            accepts: true,
-            intent: 'search_technical_notebook',
-            filters: ['municipality' => 'ANDARAÍ'],
-        ),
-    ))(new ReceivedMessageInputDTO(message: 'ANDARAÍ'));
+    $result = $usecase(new ReceivedMessageInputDTO(message: 'Olá!'));
 
-    expect($result['intent'])->toBe('data_source_unavailable');
+    expect($result)->toBe($response);
 });
-
-it('returns error response when processing fails', function () {
-    $exceptionHandler = Mockery::mock(ExceptionHandler::class);
-    $exceptionHandler->shouldReceive('report')
-        ->once()
-        ->with(Mockery::type(RuntimeException::class));
-    app()->instance(ExceptionHandler::class, $exceptionHandler);
-
-    $greetingMatcher = Mockery::mock(GreetingMessageMatcherServiceInterface::class);
-    $greetingMatcher->shouldReceive('matches')
-        ->once()
-        ->andThrow(RuntimeException::class);
-
-    $resolveInterpretation = Mockery::mock(ResolveWhatsappMessageInterpretationServiceInterface::class);
-    $resolveInterpretation->shouldReceive('__invoke')->never();
-
-    $searchAdapter = Mockery::mock(WhatsappMessageSearchAdapterInterface::class);
-    $searchAdapter->shouldReceive('search')->never();
-
-    $responseFormatter = Mockery::mock(WhatsappMessageResponseFormatterInterface::class);
-    $responseFormatter->shouldReceive('error')
-        ->once()
-        ->andReturn([
-            'reply' => 'Não consegui processar sua solicitação agora.',
-            'intent' => 'error',
-            'total' => 0,
-            'data' => [],
-            'filters' => [],
-        ]);
-
-    $result = (processWhatsappMessageUsecase(
-        greetingMatcher: $greetingMatcher,
-        resolveInterpretation: $resolveInterpretation,
-        searchAdapter: $searchAdapter,
-        responseFormatter: $responseFormatter,
-        service: acceptedWhatsappMessageInterpretationServiceMock(),
-    ))(new ReceivedMessageInputDTO(message: 'Olá!'));
-
-    expect($result['intent'])->toBe('error');
-});
-
-function processWhatsappMessageUsecase(
-    GreetingMessageMatcherServiceInterface $greetingMatcher,
-    ResolveWhatsappMessageInterpretationServiceInterface $resolveInterpretation,
-    WhatsappMessageSearchAdapterInterface $searchAdapter,
-    WhatsappMessageResponseFormatterInterface $responseFormatter,
-    AcceptedWhatsappMessageInterpretationServiceInterface $service,
-): ProcessWhatsappMessageUsecase {
-    return new ProcessWhatsappMessageUsecase(
-        greetingMatcher: $greetingMatcher,
-        buildPanel: new BuildPanelWhatsappMessageService(
-            resolveInterpretation: $resolveInterpretation,
-            searchAdapter: $searchAdapter,
-            responseFormatter: $responseFormatter,
-            acceptedInterpretation: $service,
-        ),
-        responseFormatter: $responseFormatter,
-    );
-}
 
 /**
- * @param  array<string, mixed>|null  $filters
+ * @return array{reply: string, intent: string, total: int, data: list<mixed>, filters: array<string, mixed>}
  */
-function acceptedWhatsappMessageInterpretationServiceMock(
-    ?bool $accepts = null,
-    ?string $intent = null,
-    ?array $filters = null,
-): AcceptedWhatsappMessageInterpretationServiceInterface {
-    $service = Mockery::mock(AcceptedWhatsappMessageInterpretationServiceInterface::class);
-
-    if ($accepts === null) {
-        $service->shouldReceive('accepts')->never();
-
-        return $service;
-    }
-
-    $expectation = $service->shouldReceive('accepts')->once();
-
-    if ($intent !== null && $filters !== null) {
-        $expectation->with($intent, $filters);
-    }
-
-    $expectation->andReturn($accepts);
-
-    return $service;
+function whatsappMessageProcessingReply(string $intent, string $reply): array
+{
+    return [
+        'reply' => $reply,
+        'intent' => $intent,
+        'total' => 0,
+        'data' => [],
+        'filters' => [],
+    ];
 }

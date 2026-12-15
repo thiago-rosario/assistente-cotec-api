@@ -9,5 +9,5 @@ use App\BuildPanel\Application\DTO\SearchTechnicalNotebookOutputDTO;
 
 interface SearchTechnicalNotebookUsecaseInterface
 {
-    public function __invoke(SearchTechnicalNotebookInputDTO $input): SearchTechnicalNotebookOutputDTO;
+    public function __invoke(SearchTechnicalNotebookInputDTO $input): ?SearchTechnicalNotebookOutputDTO;
 }

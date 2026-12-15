@@ -1,13 +1,14 @@
 <?php
 
-use App\BuildPanel\Application\Interfaces\Adapter\WhatsappMessageSearchAdapterInterface;
+declare(strict_types=1);
+
+use App\BuildPanel\Application\Interfaces\Adapter\BuildPanelWhatsappMessageAdapterInterface;
 use App\BuildPanel\Application\Interfaces\Service\MunicipalityExtractorServiceInterface;
-use App\BuildPanel\Application\Rules\SeiProcessWhatsappMessageInterpretationRule;
+use App\BuildPanel\Application\Interfaces\Service\WhatsappMessageResponseFormatterInterface;
+use App\BuildPanel\Domain\Repository\TechnicalNotebookRepositoryInterface;
 use App\Core\Application\DTO\ReceivedMessageInputDTO;
 use App\Core\Application\DTO\WhatsappConversationStateDTO;
-use App\Core\Application\Interfaces\Service\BuildPanelWhatsappMessageServiceInterface;
 use App\Core\Application\Interfaces\Service\CoreWhatsappResponseFormatterInterface;
-use App\Core\Application\Interfaces\Service\WhatsappMessageResponseFormatterInterface;
 use App\Core\Application\Interfaces\Usecase\ProcessWhatsappMessageUsecaseInterface;
 use App\Core\Application\Service\GreetingMessageMatcherService;
 use App\Core\Application\Usecase\ProcessWhatsappMessageUsecase;
@@ -57,7 +58,7 @@ it('renders the requested core menu and municipality messages', function () {
         ."Posso ajudar você a consultar informações do *Painel de Obras da CEIRF/SSP*.\n\n"
         ."Escolha uma das opções abaixo:\n\n"
         ."1️⃣ *Consultar o Painel de Obras*\n"
-        ."Consulte informações por município ou número do processo.\n\n"
+        ."Consulte o extrato de obras por município.\n\n"
         ."0️⃣ Encerrar conversa\n\n"
         .'Digite apenas o número da opção desejada.',
     )
@@ -94,7 +95,7 @@ it('routes the selected municipality extract to the build panel using the stored
         ->once()
         ->with('Feira de Santana')
         ->andReturn(whatsappCoreTestPayload('municipality_disambiguation'));
-    $buildPanel = Mockery::mock(BuildPanelWhatsappMessageServiceInterface::class);
+    $buildPanel = Mockery::mock(BuildPanelWhatsappMessageAdapterInterface::class);
     $buildPanel->shouldReceive('process')
         ->once()
         ->with('Feira de Santana')
@@ -124,11 +125,11 @@ it('routes the selected municipality extract to the build panel using the stored
         ->and($stateStore->get('5571999999999'))->toBeNull();
 });
 
-it('returns the main menu for a standalone sei process until the panel is selected', function () {
+it('returns the main menu for a standalone SEI process before panel selection', function () {
     $coreResponseFormatter = conversationCoreResponseFormatter();
     $coreResponseFormatter->shouldReceive('mainMenu')->once()->andReturn(whatsappCoreTestPayload('main_menu'));
 
-    $buildPanel = Mockery::mock(BuildPanelWhatsappMessageServiceInterface::class);
+    $buildPanel = Mockery::mock(BuildPanelWhatsappMessageAdapterInterface::class);
     $buildPanel->shouldReceive('process')->never();
 
     $process = processWhatsappConversationUsecase(
@@ -144,16 +145,16 @@ it('returns the main menu for a standalone sei process until the panel is select
     expect($result['intent'])->toBe('main_menu');
 });
 
-it('keeps sei process lookup inside the selected build panel route', function () {
+it('keeps the selected panel open when a SEI process is not recognized as a municipality', function () {
     $responseFormatter = Mockery::mock(WhatsappMessageResponseFormatterInterface::class);
     $responseFormatter->shouldReceive('greeting')->once()->andReturn(whatsappCoreTestPayload('greeting'));
 
     $coreResponseFormatter = conversationCoreResponseFormatter();
-    $buildPanel = Mockery::mock(BuildPanelWhatsappMessageServiceInterface::class);
+    $buildPanel = Mockery::mock(BuildPanelWhatsappMessageAdapterInterface::class);
     $buildPanel->shouldReceive('process')
         ->once()
         ->with('020.4487.2021.0009714-69')
-        ->andReturn(whatsappCoreTestPayload('search_technical_notebook', 1));
+        ->andReturn(whatsappCoreTestPayload('unknown'));
 
     $stateStore = new WhatsappConversationStateStore(Cache::store());
     $process = processWhatsappConversationUsecase(
@@ -172,8 +173,8 @@ it('keeps sei process lookup inside the selected build panel route', function ()
         phone: '5571999999999',
     ));
 
-    expect($result['intent'])->toBe('search_technical_notebook')
-        ->and($stateStore->get('5571999999999'))->toBeNull();
+    expect($result['intent'])->toBe('unknown')
+        ->and($stateStore->get('5571999999999')?->route)->toBe('build_panel');
 });
 
 it('starts a clean build panel query after the previous query was reset', function () {
@@ -187,7 +188,7 @@ it('starts a clean build panel query after the previous query was reset', functi
         ->once()
         ->andReturn(whatsappCoreTestPayload('greeting'));
 
-    $buildPanel = Mockery::mock(BuildPanelWhatsappMessageServiceInterface::class);
+    $buildPanel = Mockery::mock(BuildPanelWhatsappMessageAdapterInterface::class);
     $buildPanel->shouldReceive('process')
         ->once()
         ->with('Feira de Santana')
@@ -220,7 +221,7 @@ it('starts a clean build panel query after the previous query was reset', functi
 it('clears every temporary conversation field after a terminal panel query', function () {
     $coreResponseFormatter = conversationCoreResponseFormatter();
 
-    $buildPanel = Mockery::mock(BuildPanelWhatsappMessageServiceInterface::class);
+    $buildPanel = Mockery::mock(BuildPanelWhatsappMessageAdapterInterface::class);
     $buildPanel->shouldReceive('process')
         ->once()
         ->with('Ibotirama')
@@ -307,7 +308,7 @@ it('returns to the main menu on option zero during a panel interaction', functio
 it('resets after a panel query with multiple records', function () {
     $coreResponseFormatter = conversationCoreResponseFormatter();
 
-    $buildPanel = Mockery::mock(BuildPanelWhatsappMessageServiceInterface::class);
+    $buildPanel = Mockery::mock(BuildPanelWhatsappMessageAdapterInterface::class);
     $buildPanel->shouldReceive('process')
         ->once()
         ->with('Ibotirama')
@@ -339,7 +340,7 @@ it('treats the next message as a new interaction after a panel query', function 
         ->with('Ibotirama')
         ->andReturn(whatsappCoreTestPayload('municipality_disambiguation'));
 
-    $buildPanel = Mockery::mock(BuildPanelWhatsappMessageServiceInterface::class);
+    $buildPanel = Mockery::mock(BuildPanelWhatsappMessageAdapterInterface::class);
     $buildPanel->shouldReceive('process')
         ->once()
         ->with('Ibotirama')
@@ -365,7 +366,7 @@ it('treats the next message as a new interaction after a panel query', function 
 it('keeps the selected panel route after an intermediate response', function () {
     $coreResponseFormatter = conversationCoreResponseFormatter();
 
-    $buildPanel = Mockery::mock(BuildPanelWhatsappMessageServiceInterface::class);
+    $buildPanel = Mockery::mock(BuildPanelWhatsappMessageAdapterInterface::class);
     $buildPanel->shouldReceive('process')
         ->once()
         ->with('mensagem inválida')
@@ -393,7 +394,7 @@ it('resets conversation state without deleting the idempotency reservation', fun
 
     Cache::put('whatsapp:incoming:terminal-001', 'queued', 3600);
 
-    $buildPanel = Mockery::mock(BuildPanelWhatsappMessageServiceInterface::class);
+    $buildPanel = Mockery::mock(BuildPanelWhatsappMessageAdapterInterface::class);
     $buildPanel->shouldReceive('process')
         ->once()
         ->with('Ibotirama')
@@ -424,7 +425,7 @@ it('rejects unknown municipality text without querying or storing disambiguation
     $formatter = conversationCoreResponseFormatter();
     $formatter->shouldReceive('mainMenu')->once()->andReturn(whatsappCoreTestPayload('main_menu'));
     $formatter->shouldReceive('municipalityDisambiguation')->never();
-    $buildPanel = Mockery::mock(BuildPanelWhatsappMessageServiceInterface::class);
+    $buildPanel = Mockery::mock(BuildPanelWhatsappMessageAdapterInterface::class);
     $buildPanel->shouldReceive('process')->never();
     $process = processWhatsappConversationUsecase(
         coreResponseFormatter: $formatter,
@@ -444,15 +445,15 @@ it('keeps invalid municipality input in the panel without executing a search', f
         MunicipalityExtractorServiceInterface::class,
         municipalityExtractorForTests(),
     );
-    $searchAdapter = Mockery::mock(WhatsappMessageSearchAdapterInterface::class);
-    $searchAdapter->shouldReceive('search')->never();
-    app()->instance(WhatsappMessageSearchAdapterInterface::class, $searchAdapter);
+    $repository = Mockery::mock(TechnicalNotebookRepositoryInterface::class);
+    $repository->shouldReceive('findByMunicipality')->never();
+    app()->instance(TechnicalNotebookRepositoryInterface::class, $repository);
     $formatter = Mockery::mock(WhatsappMessageResponseFormatterInterface::class);
     $formatter->shouldReceive('unknownIntent')->once()->andReturn(whatsappCoreTestPayload('unknown'));
     app()->instance(WhatsappMessageResponseFormatterInterface::class, $formatter);
     $process = processWhatsappConversationUsecase(
         conversationState: $stateStore,
-        buildPanel: app(BuildPanelWhatsappMessageServiceInterface::class),
+        buildPanel: app(BuildPanelWhatsappMessageAdapterInterface::class),
     );
 
     expect($process(new ReceivedMessageInputDTO(message: $message, phone: '5571999999999'))['intent'])
@@ -466,7 +467,7 @@ it('stores and queries the canonical municipality from the first message', funct
     $formatter = conversationCoreResponseFormatter();
     $formatter->shouldReceive('municipalityDisambiguation')->once()->with($municipality)
         ->andReturn(whatsappCoreTestPayload('municipality_disambiguation'));
-    $buildPanel = Mockery::mock(BuildPanelWhatsappMessageServiceInterface::class);
+    $buildPanel = Mockery::mock(BuildPanelWhatsappMessageAdapterInterface::class);
     $buildPanel->shouldReceive('process')->once()->with($municipality)
         ->andReturn(whatsappCoreTestPayload('search_technical_notebook', 1));
     $process = processWhatsappConversationUsecase(
@@ -484,12 +485,12 @@ it('stores and queries the canonical municipality from the first message', funct
 
 function processWhatsappConversationUsecase(
     ?CoreWhatsappResponseFormatterInterface $coreResponseFormatter = null,
-    ?BuildPanelWhatsappMessageServiceInterface $buildPanel = null,
+    ?BuildPanelWhatsappMessageAdapterInterface $buildPanel = null,
     ?WhatsappMessageResponseFormatterInterface $responseFormatter = null,
     ?WhatsappConversationStateStore $conversationState = null,
 ): ProcessWhatsappMessageUsecase {
     $responseFormatter ??= Mockery::mock(WhatsappMessageResponseFormatterInterface::class);
-    $buildPanel ??= Mockery::mock(BuildPanelWhatsappMessageServiceInterface::class);
+    $buildPanel ??= Mockery::mock(BuildPanelWhatsappMessageAdapterInterface::class);
     $coreResponseFormatter ??= conversationCoreResponseFormatter();
     $conversationState ??= new WhatsappConversationStateStore(Cache::store());
 
@@ -500,7 +501,6 @@ function processWhatsappConversationUsecase(
         coreResponseFormatter: $coreResponseFormatter,
         conversationState: $conversationState,
         municipalityExtractor: municipalityExtractorForTests(),
-        seiProcessRule: new SeiProcessWhatsappMessageInterpretationRule,
     );
 }
 
@@ -593,7 +593,7 @@ it('keeps all non-option messages inside the quick selector', function (string $
 
 it('opens another quick search immediately after completing the first one', function () {
     $store = new WhatsappConversationStateStore(Cache::store());
-    $panel = Mockery::mock(BuildPanelWhatsappMessageServiceInterface::class);
+    $panel = Mockery::mock(BuildPanelWhatsappMessageAdapterInterface::class);
     $panel->shouldReceive('process')->once()->with('Salvador')->andReturn(whatsappCoreTestPayload('search_technical_notebook', 1));
     $process = processWhatsappConversationUsecase(
         coreResponseFormatter: new WhatsappCoreResponseFormatter(new WhatsappCoreDefaultReplies, new WhatsappCoreResponsePayloadFactory),

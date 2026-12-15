@@ -1,41 +1,23 @@
 <?php
 
-use App\BuildPanel\Application\Interfaces\Adapter\SearchTechnicalNotebookAdapterInterface;
-use App\BuildPanel\Application\Interfaces\Adapter\WhatsappMessageSearchAdapterInterface;
+use App\BuildPanel\Application\Interfaces\Adapter\BuildPanelWhatsappMessageAdapterInterface;
 use App\BuildPanel\Application\Interfaces\Mapper\TechnicalNotebookSheetMapperInterface;
-use App\BuildPanel\Application\Interfaces\Parser\WhatsappMessageInterpretationParserInterface;
-use App\BuildPanel\Application\Interfaces\Rule\SeiProcessWhatsappMessageInterpretationRuleInterface;
-use App\BuildPanel\Application\Interfaces\Rule\WhatsappMessageInterpretationRuleInterface;
-use App\BuildPanel\Application\Interfaces\Service\AcceptedWhatsappMessageInterpretationServiceInterface;
-use App\BuildPanel\Application\Interfaces\Service\DirectWhatsappMessageInterpreterServiceInterface;
-use App\BuildPanel\Application\Interfaces\Service\InterpretWhatsappMessageWithAiServiceInterface;
 use App\BuildPanel\Application\Interfaces\Service\MunicipalityExtractorServiceInterface;
-use App\BuildPanel\Application\Interfaces\Service\ResolveWhatsappMessageInterpretationServiceInterface;
+use App\BuildPanel\Application\Interfaces\Service\WhatsappMessageResponseFormatterInterface;
 use App\BuildPanel\Application\Interfaces\Usecase\SearchTechnicalNotebookUsecaseInterface;
-use App\BuildPanel\Application\Rules\MunicipalityWhatsappMessageInterpretationRule;
-use App\BuildPanel\Application\Rules\SeiProcessWhatsappMessageInterpretationRule;
-use App\BuildPanel\Application\Service\AcceptedWhatsappMessageInterpretationService;
-use App\BuildPanel\Application\Service\BuildPanelWhatsappMessageService;
-use App\BuildPanel\Application\Service\DirectWhatsappMessageInterpreterService;
 use App\BuildPanel\Application\Service\MunicipalityExtractorService;
-use App\BuildPanel\Application\Service\ResolveWhatsappMessageInterpretationService;
 use App\BuildPanel\Application\Usecase\SearchTechnicalNotebookUsecase;
 use App\BuildPanel\Domain\Repository\TechnicalNotebookRepositoryInterface;
-use App\BuildPanel\Infra\Adapter\SearchTechnicalNotebookAdapter;
-use App\BuildPanel\Infra\Adapter\WhatsappMessageSearchAdapter;
+use App\BuildPanel\Infra\Adapter\BuildPanelWhatsappMessageAdapter;
 use App\BuildPanel\Infra\Mapper\TechnicalNotebookSheetMapper;
-use App\BuildPanel\Infra\Parser\WhatsappMessageInterpretationParser;
-use App\BuildPanel\Infra\Repository\Gateway\TechnicalNotebookGoogleSheetGatewayRepository;
-use App\BuildPanel\Infra\Service\InterpretWhatsappMessageWithAiService;
-use App\BuildPanel\Infra\Service\WhatsappMessageResponseFormatter;
+use App\BuildPanel\Infra\Repository\TechnicalNotebookGoogleSheetRepository;
+use App\BuildPanel\Presentation\Whatsapp\WhatsappMessageResponseFormatter;
 use App\Core\Application\Interfaces\Adapter\ReadGoogleSpreadsheetAdapterInterface;
 use App\Core\Application\Interfaces\Adapter\SearchGoogleSheetAdapterInterface;
 use App\Core\Application\Interfaces\Adapter\WhatsappWebhookPayloadAdapterInterface;
 use App\Core\Application\Interfaces\Mapper\GoogleSheetRowMapperInterface;
 use App\Core\Application\Interfaces\Mapper\WhatsappWebhookPayloadMapperInterface;
-use App\Core\Application\Interfaces\Service\BuildPanelWhatsappMessageServiceInterface;
 use App\Core\Application\Interfaces\Service\GreetingMessageMatcherServiceInterface;
-use App\Core\Application\Interfaces\Service\WhatsappMessageResponseFormatterInterface;
 use App\Core\Application\Interfaces\Service\WhatsappMessageSenderInterface;
 use App\Core\Application\Interfaces\Usecase\AcceptIncomingWhatsappWebhookUsecaseInterface;
 use App\Core\Application\Interfaces\Usecase\ProcessIncomingWhatsappWebhookUsecaseInterface;
@@ -81,48 +63,21 @@ it('resolves core and build panel bindings from their module providers', functio
     [ProcessIncomingWhatsappWebhookUsecaseInterface::class, ProcessIncomingWhatsappWebhookUsecase::class],
     [GreetingMessageMatcherServiceInterface::class, GreetingMessageMatcherService::class],
     [WhatsappMessageSenderInterface::class, EditaCodigoWhatsappMessageSender::class],
-    [BuildPanelWhatsappMessageServiceInterface::class, BuildPanelWhatsappMessageService::class],
-    [WhatsappMessageResponseFormatterInterface::class, WhatsappMessageResponseFormatter::class],
-    [SearchTechnicalNotebookAdapterInterface::class, SearchTechnicalNotebookAdapter::class],
-    [WhatsappMessageSearchAdapterInterface::class, WhatsappMessageSearchAdapter::class],
+    [BuildPanelWhatsappMessageAdapterInterface::class, BuildPanelWhatsappMessageAdapter::class],
     [TechnicalNotebookSheetMapperInterface::class, TechnicalNotebookSheetMapper::class],
     [SearchTechnicalNotebookUsecaseInterface::class, SearchTechnicalNotebookUsecase::class],
-    [WhatsappMessageInterpretationParserInterface::class, WhatsappMessageInterpretationParser::class],
-    [InterpretWhatsappMessageWithAiServiceInterface::class, InterpretWhatsappMessageWithAiService::class],
     [MunicipalityExtractorServiceInterface::class, MunicipalityExtractorService::class],
-    [SeiProcessWhatsappMessageInterpretationRuleInterface::class, SeiProcessWhatsappMessageInterpretationRule::class],
-    [WhatsappMessageInterpretationRuleInterface::class, MunicipalityWhatsappMessageInterpretationRule::class],
-    [DirectWhatsappMessageInterpreterServiceInterface::class, DirectWhatsappMessageInterpreterService::class],
-    [ResolveWhatsappMessageInterpretationServiceInterface::class, ResolveWhatsappMessageInterpretationService::class],
-    [AcceptedWhatsappMessageInterpretationServiceInterface::class, AcceptedWhatsappMessageInterpretationService::class],
-    [TechnicalNotebookRepositoryInterface::class, TechnicalNotebookGoogleSheetGatewayRepository::class],
+    [TechnicalNotebookRepositoryInterface::class, TechnicalNotebookGoogleSheetRepository::class],
 ]);
+
+it('connects the build panel response formatter from the application bootstrap', function (): void {
+    expect(app(WhatsappMessageResponseFormatterInterface::class))
+        ->toBeInstanceOf(WhatsappMessageResponseFormatter::class);
+});
 
 it('resolves the log whatsapp sender when configured', function () {
     config(['whatsapp.message_sender' => 'log']);
 
     expect(app(WhatsappMessageSenderInterface::class))
         ->toBeInstanceOf(LogWhatsappMessageSender::class);
-});
-
-it('resolves direct whatsapp interpreter with bound interpretation rules', function () {
-    $interpretation = app(DirectWhatsappMessageInterpreterServiceInterface::class)->interpret(
-        'Quero consultar o processo 020.4487.2021.0009714-69',
-    );
-
-    expect($interpretation)
-        ->not->toBeNull()
-        ->and($interpretation->filters)->toBe([
-            'process' => '020.4487.2021.0009714-69',
-        ]);
-
-    app()->instance(MunicipalityExtractorServiceInterface::class, municipalityExtractorForTests());
-
-    $municipalityInterpretation = app(DirectWhatsappMessageInterpreterServiceInterface::class)->interpret('Bom dia, ANDARAÍ');
-
-    expect($municipalityInterpretation)
-        ->not->toBeNull()
-        ->and($municipalityInterpretation->filters)->toBe([
-            'municipality' => 'Andaraí',
-        ]);
 });

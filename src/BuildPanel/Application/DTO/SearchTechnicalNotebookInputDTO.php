@@ -7,10 +7,6 @@ namespace App\BuildPanel\Application\DTO;
 readonly class SearchTechnicalNotebookInputDTO
 {
     public function __construct(
-        public ?string $process = null,
-        public ?string $municipality = null,
-        public ?string $force = null,
-        public ?string $buildStatus = null,
-        public ?string $term = null,
+        public string $message,
     ) {}
 }

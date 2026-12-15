@@ -10,7 +10,7 @@ readonly class SearchTechnicalNotebookOutputDTO
      * @param  list<array<string, mixed>>  $data
      */
     public function __construct(
-        public ?string $term,
+        public string $municipality,
         public int $total,
         public array $data,
     ) {}

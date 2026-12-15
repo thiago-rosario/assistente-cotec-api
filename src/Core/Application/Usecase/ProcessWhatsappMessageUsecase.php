@@ -4,15 +4,14 @@ declare(strict_types=1);
 
 namespace App\Core\Application\Usecase;
 
-use App\BuildPanel\Application\Interfaces\Rule\SeiProcessWhatsappMessageInterpretationRuleInterface;
+use App\BuildPanel\Application\Interfaces\Adapter\BuildPanelWhatsappMessageAdapterInterface;
 use App\BuildPanel\Application\Interfaces\Service\MunicipalityExtractorServiceInterface;
+use App\BuildPanel\Application\Interfaces\Service\WhatsappMessageResponseFormatterInterface;
 use App\Core\Application\DTO\ReceivedMessageInputDTO;
 use App\Core\Application\DTO\WhatsappConversationStateDTO;
 use App\Core\Application\Interfaces\Repository\WhatsappConversationStateStoreInterface;
-use App\Core\Application\Interfaces\Service\BuildPanelWhatsappMessageServiceInterface;
 use App\Core\Application\Interfaces\Service\CoreWhatsappResponseFormatterInterface;
 use App\Core\Application\Interfaces\Service\GreetingMessageMatcherServiceInterface;
-use App\Core\Application\Interfaces\Service\WhatsappMessageResponseFormatterInterface;
 use App\Core\Application\Interfaces\Usecase\ProcessWhatsappMessageUsecaseInterface;
 use App\Core\Application\Trait\BuildsWhatsappConversationResponseTrait;
 use App\Core\Application\Trait\HandlesWhatsappProcessingErrorsTrait;
@@ -34,12 +33,11 @@ class ProcessWhatsappMessageUsecase implements ProcessWhatsappMessageUsecaseInte
 
     public function __construct(
         private readonly GreetingMessageMatcherServiceInterface $greetingMatcher,
-        private readonly BuildPanelWhatsappMessageServiceInterface $buildPanel,
+        private readonly BuildPanelWhatsappMessageAdapterInterface $buildPanel,
         private readonly WhatsappMessageResponseFormatterInterface $responseFormatter,
         private readonly ?CoreWhatsappResponseFormatterInterface $coreResponseFormatter = null,
         private readonly ?WhatsappConversationStateStoreInterface $conversationState = null,
         private readonly ?MunicipalityExtractorServiceInterface $municipalityExtractor = null,
-        private readonly ?SeiProcessWhatsappMessageInterpretationRuleInterface $seiProcessRule = null,
     ) {}
 
     /**
@@ -99,10 +97,6 @@ class ProcessWhatsappMessageUsecase implements ProcessWhatsappMessageUsecaseInte
 
             if (ctype_digit(trim($input->message))) {
                 return $this->coreResponseFormatter->invalidMainMenuOption();
-            }
-
-            if ($this->seiProcessRule->__invoke($input->message) !== null) {
-                return $this->mainMenu($input->phone);
             }
 
             $municipality = $this->municipalityExtractor->extract($input->message);

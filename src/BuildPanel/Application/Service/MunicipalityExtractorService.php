@@ -56,10 +56,10 @@ class MunicipalityExtractorService implements MunicipalityExtractorServiceInterf
         $availableMunicipalities = [];
 
         foreach ($this->notebooks->all() as $notebook) {
-            $normalized = $this->normalizeMunicipality($notebook->municipality);
+            $normalized = $this->normalizeMunicipality($notebook->municipality());
 
             if ($normalized !== '') {
-                $availableMunicipalities[$normalized] ??= trim($notebook->municipality);
+                $availableMunicipalities[$normalized] ??= trim($notebook->municipality());
             }
         }
 
@@ -134,15 +134,6 @@ class MunicipalityExtractorService implements MunicipalityExtractorServiceInterf
             ->replaceMatches('/\s+/', ' ')
             ->trim();
 
-        $words = $normalizedMunicipality
-            ->explode(' ')
-            ->filter()
-            ->values();
-
-        if ($words->count() > 4) {
-            return false;
-        }
-
-        return $words->count() <= 4;
+        return $normalizedMunicipality->explode(' ')->filter()->count() <= 4;
     }
 }

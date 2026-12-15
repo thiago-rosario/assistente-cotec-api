@@ -10,7 +10,7 @@ class WhatsappCoreDefaultReplies
         ."Posso ajudar você a consultar informações do *Painel de Obras da CEIRF/SSP*.\n\n"
         ."Escolha uma das opções abaixo:\n\n"
         ."1️⃣ *Consultar o Painel de Obras*\n"
-        ."Consulte informações por município ou número do processo.\n\n"
+        ."Consulte o extrato de obras por município.\n\n"
         ."0️⃣ Encerrar conversa\n\n"
         .'Digite apenas o número da opção desejada.';
 
