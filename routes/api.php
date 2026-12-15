@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\BuildPanel\Presentation\Http\Controllers\GetTotalBuildsReadyForInaugurationController;
 use App\BuildPanel\Presentation\Http\Controllers\GetTotalClaimsController;
 use App\Http\Controllers\GoogleSheetController;
 use App\Http\Controllers\SearchGoogleSheetController;
@@ -15,11 +16,12 @@ Route::get('/user', function (Request $request) {
 
 Route::middleware('throttle:120,1')->group(function (): void {
 
-    Route::prefix('web/build-panel/overview')
-        ->name('web.build-panel.overview.')
+    Route::prefix('web/build-panel')
+        ->name('web.build-panel.')
         ->group(function (): void {
-            Route::get('/claims', GetTotalClaimsController::class)->name('claims');
-
+            Route::get('/overview/claims', GetTotalClaimsController::class)->name('overview.claims');
+            Route::get('/total-builds-ready-for-inauguration', GetTotalBuildsReadyForInaugurationController::class)
+                ->name('total-builds-ready-for-inauguration');
         });
 
     Route::get('/google-sheet', GoogleSheetController::class);
