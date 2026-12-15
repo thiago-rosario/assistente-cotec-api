@@ -16,6 +16,11 @@ interface TechnicalNotebookRepositoryInterface
     public function all(): array;
 
     /**
+     * @return list<string|null> Normalized claim stages in source order, including repeated occurrences.
+     */
+    public function claimStages(): array;
+
+    /**
      * Retorna os dados do caderno técnico de um município.
      *
      * @return list<TechnicalNotebookEntity>

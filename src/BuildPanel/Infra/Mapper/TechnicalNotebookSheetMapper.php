@@ -7,6 +7,7 @@ namespace App\BuildPanel\Infra\Mapper;
 use App\BuildPanel\Application\Interfaces\Mapper\TechnicalNotebookSheetMapperInterface;
 use App\BuildPanel\Domain\Entity\TechnicalNotebookEntity;
 use App\BuildPanel\Infra\Trait\CastsSpreadsheetValues;
+use Illuminate\Support\Str;
 
 class TechnicalNotebookSheetMapper implements TechnicalNotebookSheetMapperInterface
 {
@@ -38,5 +39,16 @@ class TechnicalNotebookSheetMapper implements TechnicalNotebookSheetMapperInterf
             buildStatus: $this->toString($row['STATUS DE OBRA'] ?? null),
             inaugurationDate: $this->toDateTimeImmutable($this->rowValue($row, 'DATA DE INAUGURAÇÃO', 'DATA INAUGURAÇÃO')),
         );
+    }
+
+    public function fromClaimStageCell(mixed $cell): ?string
+    {
+        if (! is_scalar($cell)) {
+            return null;
+        }
+
+        $stage = Str::upper(Str::trim((string) $cell));
+
+        return $stage === '' ? null : $stage;
     }
 }

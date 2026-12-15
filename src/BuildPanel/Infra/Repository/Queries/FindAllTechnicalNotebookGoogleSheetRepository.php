@@ -7,16 +7,12 @@ namespace App\BuildPanel\Infra\Repository\Queries;
 use App\BuildPanel\Application\Interfaces\Mapper\TechnicalNotebookSheetMapperInterface;
 use App\BuildPanel\Domain\Entity\TechnicalNotebookEntity;
 use App\BuildPanel\Infra\Trait\NormalizesGoogleSheetText;
-use Google\Service\Exception as GoogleServiceException;
-use GuzzleHttp\Exception\ConnectException;
-use Revolution\Google\Sheets\Facades\Sheets;
-use Throwable;
+use App\BuildPanel\Infra\Trait\ReadsTechnicalNotebookGoogleSheet;
 
 class FindAllTechnicalNotebookGoogleSheetRepository
 {
     use NormalizesGoogleSheetText;
-
-    private const string TechnicalNotebookSheetKey = 'caderno-tecnico';
+    use ReadsTechnicalNotebookGoogleSheet;
 
     private const string ReadRange = 'A:ZZ';
 
@@ -29,14 +25,7 @@ class FindAllTechnicalNotebookGoogleSheetRepository
      */
     public function findAllSheet(): array
     {
-        $rows = retry(
-            [250, 500],
-            fn (): mixed => Sheets::spreadsheet($this->spreadsheetId())
-                ->sheet($this->sheetName())
-                ->range(self::ReadRange)
-                ->get(),
-            when: fn (Throwable $exception): bool => $this->isTransientGoogleFailure($exception),
-        );
+        $rows = $this->readRows($this->spreadsheetId(), $this->sheetName(), self::ReadRange);
 
         if ($rows->isEmpty()) {
             return [];
@@ -61,16 +50,6 @@ class FindAllTechnicalNotebookGoogleSheetRepository
             ->map(fn (array $row): TechnicalNotebookEntity => $this->mapper->fromRow($row))
             ->values()
             ->all();
-    }
-
-    private function isTransientGoogleFailure(Throwable $exception): bool
-    {
-        if ($exception instanceof ConnectException) {
-            return true;
-        }
-
-        return $exception instanceof GoogleServiceException
-            && in_array($exception->getCode(), [429, 500, 502, 503, 504], true);
     }
 
     /**
@@ -129,21 +108,5 @@ class FindAllTechnicalNotebookGoogleSheetRepository
         }
 
         return false;
-    }
-
-    private function spreadsheetId(): string
-    {
-        return (string) config('google_sheets.cotec_spreadsheet.spreadsheet_id');
-    }
-
-    private function sheetName(): string
-    {
-        foreach (config('google_sheets.cotec_spreadsheet.sheets', []) as $sheet) {
-            if (is_array($sheet) && ($sheet['key'] ?? null) === self::TechnicalNotebookSheetKey) {
-                return (string) ($sheet['name'] ?? '');
-            }
-        }
-
-        return '';
     }
 }

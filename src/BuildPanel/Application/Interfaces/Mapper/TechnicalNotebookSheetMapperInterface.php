@@ -9,4 +9,6 @@ use App\BuildPanel\Domain\Entity\TechnicalNotebookEntity;
 interface TechnicalNotebookSheetMapperInterface
 {
     public function fromRow(array $row): TechnicalNotebookEntity;
+
+    public function fromClaimStageCell(mixed $cell): ?string;
 }
