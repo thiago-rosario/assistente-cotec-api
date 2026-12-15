@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\BuildPanel\Infra\Message;
+namespace App\BuildPanel\Presentation\Whatsapp;
 
 use Illuminate\Support\Str;
 
@@ -45,20 +45,15 @@ class TechnicalNotebookReplyBuilder
     ) {}
 
     /**
-     * @param  array<string, mixed>  $filters
-     * @param  array{term: string|null, total: int, data: list<array<string, mixed>>}  $result
+     * @param  array{total: int, data: list<array<string, mixed>>}  $result
      */
-    public function build(array $filters, array $result): string
+    public function build(string $municipality, array $result): string
     {
-        $municipality = filled($filters['municipality'] ?? null)
-            ? (string) $filters['municipality']
-            : $this->valueFormatter->recordValue($result['data'][0] ?? [], 'municipality');
-
         $lines = [sprintf(
-            'Encontrei %d %s%s.',
+            'Encontrei %d %s para o município %s.',
             $result['total'],
             $result['total'] === 1 ? 'registro' : 'registros',
-            $municipality !== null ? ' para o município '.Str::upper($municipality) : ' no '.self::RecordTitle,
+            Str::upper($municipality),
         )];
 
         foreach ($result['data'] as $index => $record) {
