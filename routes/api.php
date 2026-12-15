@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\BuildPanel\Presentation\Http\Controllers\GetTotalBuildsInProgressController;
 use App\BuildPanel\Presentation\Http\Controllers\GetTotalBuildsReadyForInaugurationController;
 use App\BuildPanel\Presentation\Http\Controllers\GetTotalClaimsController;
 use App\BuildPanel\Presentation\Http\Controllers\GetTotalInauguratedBuildsController;
@@ -23,6 +24,7 @@ Route::middleware('throttle:120,1')->group(function (): void {
             Route::get('/overview/claims', GetTotalClaimsController::class)->name('overview.claims');
             Route::get('/total-builds-ready-for-inauguration', GetTotalBuildsReadyForInaugurationController::class)->name('total-builds-ready-for-inauguration');
             Route::get('/total-inaugurated-builds', GetTotalInauguratedBuildsController::class)->name('total-inaugurated-builds');
+            Route::get('/total-builds-in-progress', GetTotalBuildsInProgressController::class)->name('total-builds-in-progress');
         });
 
     Route::get('/google-sheet', GoogleSheetController::class);
