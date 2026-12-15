@@ -17,7 +17,7 @@ interface TechnicalNotebookSheetMapperInterface
      * @param  array<int, mixed>  $rows
      * @return list<TechnicalNotebookInauguration>
      */
-    public function fromBuildInaugurationRows(array $rows): array;
+    public function fromBuildInaugurationRows(array $rows, bool $includeInaugurationDate = true): array;
 
     public function fromBuildInaugurationCells(mixed $buildStatus, mixed $inaugurationDate): TechnicalNotebookInauguration;
 }

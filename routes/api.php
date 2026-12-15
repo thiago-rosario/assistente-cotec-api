@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\BuildPanel\Presentation\Http\Controllers\GetTotalBuildsReadyForInaugurationController;
 use App\BuildPanel\Presentation\Http\Controllers\GetTotalClaimsController;
+use App\BuildPanel\Presentation\Http\Controllers\GetTotalInauguratedBuildsController;
 use App\Http\Controllers\GoogleSheetController;
 use App\Http\Controllers\SearchGoogleSheetController;
 use App\Http\Controllers\WhatsappMessageController;
@@ -20,8 +21,8 @@ Route::middleware('throttle:120,1')->group(function (): void {
         ->name('web.build-panel.')
         ->group(function (): void {
             Route::get('/overview/claims', GetTotalClaimsController::class)->name('overview.claims');
-            Route::get('/total-builds-ready-for-inauguration', GetTotalBuildsReadyForInaugurationController::class)
-                ->name('total-builds-ready-for-inauguration');
+            Route::get('/total-builds-ready-for-inauguration', GetTotalBuildsReadyForInaugurationController::class)->name('total-builds-ready-for-inauguration');
+            Route::get('/total-inaugurated-builds', GetTotalInauguratedBuildsController::class)->name('total-inaugurated-builds');
         });
 
     Route::get('/google-sheet', GoogleSheetController::class);

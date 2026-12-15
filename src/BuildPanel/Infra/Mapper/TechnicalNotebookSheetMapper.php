@@ -56,7 +56,7 @@ class TechnicalNotebookSheetMapper implements TechnicalNotebookSheetMapperInterf
         return $stage === '' ? null : $stage;
     }
 
-    public function fromBuildInaugurationRows(array $rows): array
+    public function fromBuildInaugurationRows(array $rows, bool $includeInaugurationDate = true): array
     {
         $hasHeader = false;
         $records = [];
@@ -66,7 +66,7 @@ class TechnicalNotebookSheetMapper implements TechnicalNotebookSheetMapperInterf
                 continue;
             }
 
-            if ($this->isHeaderRow($row)) {
+            if ($this->isHeaderRow($row, $includeInaugurationDate)) {
                 $hasHeader = true;
 
                 continue;
@@ -76,7 +76,10 @@ class TechnicalNotebookSheetMapper implements TechnicalNotebookSheetMapperInterf
                 continue;
             }
 
-            $record = $this->fromBuildInaugurationCells($row[0] ?? null, $row[1] ?? null);
+            $record = $this->fromBuildInaugurationCells(
+                $row[0] ?? null,
+                $includeInaugurationDate ? ($row[1] ?? null) : null,
+            );
 
             if ($record->buildStatus !== null || $record->inaugurationDate !== null) {
                 $records[] = $record;
@@ -84,7 +87,9 @@ class TechnicalNotebookSheetMapper implements TechnicalNotebookSheetMapperInterf
         }
 
         if (! $hasHeader) {
-            throw new BuildInaugurationColumnsNotFoundException;
+            throw $includeInaugurationDate
+                ? new BuildInaugurationColumnsNotFoundException
+                : new BuildInaugurationColumnsNotFoundException('A coluna STATUS DE OBRA é obrigatória no Caderno Técnico.');
         }
 
         return $records;
@@ -106,14 +111,21 @@ class TechnicalNotebookSheetMapper implements TechnicalNotebookSheetMapperInterf
     /**
      * @param  array<int, mixed>  $row
      */
-    private function isHeaderRow(array $row): bool
+    private function isHeaderRow(array $row, bool $includeInaugurationDate): bool
     {
         $status = $row[0] ?? null;
+
+        if (! is_string($status) || $this->normalize($status) !== 'status de obra') {
+            return false;
+        }
+
+        if (! $includeInaugurationDate) {
+            return true;
+        }
+
         $date = $row[1] ?? null;
 
-        return is_string($status)
-            && $this->normalize($status) === 'status de obra'
-            && is_string($date)
+        return is_string($date)
             && in_array($this->normalize($date), ['data de inauguracao', 'data inauguracao'], true);
     }
 }
