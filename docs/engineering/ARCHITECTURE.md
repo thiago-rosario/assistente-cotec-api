@@ -54,7 +54,7 @@ app/
 └── {Module}/
     ├── Domain/
     │   ├── Entity/
-    │   ├── ValueObject/
+    │   ├── ValueObject/<Concept>ValueObject.php
     │   ├── Repository/
     │   ├── Service/
     │   ├── Enum/
@@ -100,6 +100,8 @@ Arquivos de bootstrap, configuração, registro global de rotas e migrations pod
 Domain é o núcleo do módulo. Representa os conceitos, comportamentos, invariantes e regras essenciais do negócio, independentemente de como a aplicação é executada ou de onde os dados são armazenados.
 
 Pertencem a esta camada as Entities, Value Objects, serviços estritamente de domínio, contratos de Repository relativos ao domínio e tipos que representam conceitos ou falhas do negócio.
+
+Toda classe de Value Object deve ter o sufixo `ValueObject` e o arquivo deve ter o mesmo nome da classe, como `MonetaryAmountValueObject.php`.
 
 Regras arquiteturais:
 

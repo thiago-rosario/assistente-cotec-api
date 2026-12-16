@@ -7,7 +7,7 @@ namespace App\BuildPanel\Infra\Mapper;
 use App\BuildPanel\Application\Exception\BuildInaugurationColumnsNotFoundException;
 use App\BuildPanel\Application\Interfaces\Mapper\TechnicalNotebookSheetMapperInterface;
 use App\BuildPanel\Domain\Entity\TechnicalNotebookEntity;
-use App\BuildPanel\Domain\ValueObject\TechnicalNotebookInauguration;
+use App\BuildPanel\Domain\ValueObject\TechnicalNotebookInaugurationValueObject;
 use App\BuildPanel\Infra\Trait\CastsSpreadsheetValues;
 use App\BuildPanel\Infra\Trait\NormalizesGoogleSheetText;
 use Illuminate\Support\Str;
@@ -95,14 +95,14 @@ class TechnicalNotebookSheetMapper implements TechnicalNotebookSheetMapperInterf
         return $records;
     }
 
-    public function fromBuildInaugurationCells(mixed $buildStatus, mixed $inaugurationDate): TechnicalNotebookInauguration
+    public function fromBuildInaugurationCells(mixed $buildStatus, mixed $inaugurationDate): TechnicalNotebookInaugurationValueObject
     {
         $status = is_string($buildStatus) ? Str::upper(Str::squish($buildStatus) ?? $buildStatus) : '';
         $date = is_string($inaugurationDate)
             ? trim(preg_replace('/\s+/u', ' ', $inaugurationDate) ?? $inaugurationDate, ' ')
             : $inaugurationDate;
 
-        return new TechnicalNotebookInauguration(
+        return new TechnicalNotebookInaugurationValueObject(
             buildStatus: $status === '' ? null : $status,
             inaugurationDate: $date === '' ? null : $date,
         );

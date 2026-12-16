@@ -26,28 +26,53 @@ final readonly class FindAllFinancialInstrumentGoogleSheetRepository
      */
     public function findAll(): array
     {
+        return $this->readAmounts(self::FiplanRange, [self::PaidAmountColumn => ['VALORES ACUMULADOS PAGO', 'paidAmount']]);
+    }
+
+    /** @return list<array{instrument: string|null, initialAmount: mixed}> */
+    public function initialAmounts(): array
+    {
+        return $this->readAmounts('C1:H', [5 => ['VALOR INICIAL', 'initialAmount']]);
+    }
+
+    /** @return list<array{instrument: string|null, initialAmount: mixed, currentAmount: mixed}> */
+    public function initialAndCurrentAmounts(): array
+    {
+        return $this->readAmounts('C1:I', [
+            5 => ['VALOR INICIAL', 'initialAmount'],
+            6 => ['VALOR ATUAL', 'currentAmount'],
+        ]);
+    }
+
+    /**
+     * @param  array<int, array{string, string}>  $columns
+     * @return list<array<string,mixed>>
+     */
+    private function readAmounts(string $range, array $columns): array
+    {
         $sheet = $this->sheet();
-        $rows = $this->repository->readRange($sheet, self::FiplanRange);
+        $rows = $this->repository->readRange($sheet, $range);
         $header = array_shift($rows) ?? [];
 
-        if (
-            $this->normalizeHeader($header[self::InstrumentColumn] ?? null) !== 'NUMERO DO INSTRUMENTO'
-            || $this->normalizeHeader($header[self::PaidAmountColumn] ?? null) !== 'VALORES ACUMULADOS PAGO'
-        ) {
-            throw new GoogleSheetReadException(
-                message: 'As colunas NÚMERO DO INSTRUMENTO e VALORES ACUMULADOS PAGO são obrigatórias no FIPLAN.',
-                spreadsheetId: $sheet->spreadsheetId,
-                sheet: $sheet->toDiagnosticArray(),
-            );
+        foreach ($columns as $column => [$label]) {
+            if ($this->normalizeHeader($header[self::InstrumentColumn] ?? null) !== 'NUMERO DO INSTRUMENTO'
+                || $this->normalizeHeader($header[$column] ?? null) !== $label) {
+                throw new GoogleSheetReadException(
+                    message: "As colunas NÚMERO DO INSTRUMENTO e {$label} são obrigatórias no FIPLAN.",
+                    spreadsheetId: $sheet->spreadsheetId,
+                    sheet: $sheet->toDiagnosticArray(),
+                );
+            }
         }
 
-        return array_map(static function (array $row): array {
+        return array_map(static function (array $row) use ($columns): array {
             $instrument = $row[self::InstrumentColumn] ?? null;
+            $record = ['instrument' => is_string($instrument) || is_int($instrument) ? (string) $instrument : null];
+            foreach ($columns as $column => [, $key]) {
+                $record[$key] = $row[$column] ?? null;
+            }
 
-            return [
-                'instrument' => is_string($instrument) || is_int($instrument) ? (string) $instrument : null,
-                'paidAmount' => $row[self::PaidAmountColumn] ?? null,
-            ];
+            return $record;
         }, $rows);
     }
 
@@ -77,5 +102,20 @@ final readonly class FindAllFinancialInstrumentGoogleSheetRepository
     private function normalizeHeader(mixed $header): string
     {
         return is_string($header) ? Str::of($header)->squish()->ascii()->upper()->toString() : '';
+    }
+
+    /** @return list<array{instrument: string|null, currentAmount: mixed}> */
+    public function currentAmounts(): array
+    {
+        return $this->readAmounts('C1:I', [6 => ['VALOR ATUAL', 'currentAmount']]);
+    }
+
+    /** @return list<array{instrument: string|null, currentAmount: mixed, paidAmount: mixed}> */
+    public function currentAndPaidAmounts(): array
+    {
+        return $this->readAmounts(self::FiplanRange, [
+            6 => ['VALOR ATUAL', 'currentAmount'],
+            self::PaidAmountColumn => ['VALORES ACUMULADOS PAGO', 'paidAmount'],
+        ]);
     }
 }

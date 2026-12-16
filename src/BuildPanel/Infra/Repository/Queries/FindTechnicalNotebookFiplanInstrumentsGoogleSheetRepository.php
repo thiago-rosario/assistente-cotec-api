@@ -10,6 +10,7 @@ use App\BuildPanel\Infra\Trait\ReadsTechnicalNotebookGoogleSheet;
 use App\Core\Exception\GoogleSheetReadException;
 use Google\Service\Exception as GoogleServiceException;
 use GuzzleHttp\Exception\ConnectException;
+use Illuminate\Support\Collection;
 use Throwable;
 
 class FindTechnicalNotebookFiplanInstrumentsGoogleSheetRepository
@@ -26,6 +27,41 @@ class FindTechnicalNotebookFiplanInstrumentsGoogleSheetRepository
      */
     public function fiplanInstruments(): array
     {
+        return $this->rows(self::FiplanInstrumentRange, [0 => self::FiplanInstrumentHeader])
+            ->map(static fn (array $row): ?string => self::instrument($row[0] ?? null))->all();
+    }
+
+    /** @return list<array{contract:?string,instrument:?string}> */
+    public function fiplanInstrumentsWithContracts(): array
+    {
+        return $this->rows('S2:T', ['contrato', self::FiplanInstrumentHeader])
+            ->map(static fn (array $row): array => [
+                'contract' => is_string($row[0] ?? null) ? trim($row[0]) : null,
+                'instrument' => self::instrument($row[1] ?? null),
+            ])->all();
+    }
+
+    /** @return list<array{instrument: string|null, force: mixed}> */
+    public function fiplanInstrumentsWithForces(): array
+    {
+        return $this->rows('E2:T', [0 => 'forca', 15 => self::FiplanInstrumentHeader])
+            ->map(static fn (array $row): array => [
+                'force' => $row[0] ?? null,
+                'instrument' => self::instrument($row[15] ?? null),
+            ])->all();
+    }
+
+    private static function instrument(mixed $value): ?string
+    {
+        return is_string($value) || is_int($value) ? (string) $value : null;
+    }
+
+    /**
+     * @param  array<int,string>  $headers
+     * @return Collection<int,array>
+     */
+    private function rows(string $range, array $headers): Collection
+    {
         $spreadsheetId = trim($this->spreadsheetId());
         $sheetName = $this->sheetName();
 
@@ -36,7 +72,7 @@ class FindTechnicalNotebookFiplanInstrumentsGoogleSheetRepository
         $quotedSheetName = "'".str_replace("'", "''", $sheetName)."'";
 
         try {
-            $rows = $this->readRows($spreadsheetId, $quotedSheetName, self::FiplanInstrumentRange);
+            $rows = $this->readRows($spreadsheetId, $quotedSheetName, $range);
         } catch (Throwable $exception) {
             if (
                 $exception instanceof ConnectException
@@ -48,19 +84,22 @@ class FindTechnicalNotebookFiplanInstrumentsGoogleSheetRepository
             throw new GoogleSheetReadException(previous: $exception, spreadsheetId: $spreadsheetId);
         }
 
-        $header = $rows->first()[0] ?? null;
-
-        if (! is_string($header) || $this->normalize($header) !== self::FiplanInstrumentHeader) {
-            throw new GoogleSheetReadException(
-                message: 'A coluna INSTRUMENTO FIPLAN é obrigatória no Caderno Técnico.',
-                spreadsheetId: $spreadsheetId,
-            );
+        foreach ($headers as $column => $expected) {
+            $header = $rows->first()[$column] ?? null;
+            if (! is_string($header) || $this->normalize($header) !== $expected) {
+                throw new GoogleSheetReadException(
+                    message: match ($expected) {
+                        'etapa pleito' => 'A coluna ETAPA PLEITO é obrigatória no Caderno Técnico.',
+                        'valor estimado' => 'A coluna VALOR ESTIMADO é obrigatória no Caderno Técnico.',
+                        'contrato' => 'A coluna CONTRATO é obrigatória no Caderno Técnico.',
+                        'forca' => 'A coluna FORÇA é obrigatória no Caderno Técnico.',
+                        default => 'A coluna INSTRUMENTO FIPLAN é obrigatória no Caderno Técnico.',
+                    },
+                    spreadsheetId: $spreadsheetId,
+                );
+            }
         }
 
-        return $rows->skip(1)->map(static function (array $row): ?string {
-            $instrument = $row[0] ?? null;
-
-            return is_string($instrument) || is_int($instrument) ? (string) $instrument : null;
-        })->values()->all();
+        return $rows->skip(1)->values();
     }
 }

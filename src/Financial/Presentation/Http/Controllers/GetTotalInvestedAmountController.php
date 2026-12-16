@@ -8,6 +8,7 @@ use App\BuildPanel\Application\Exception\TechnicalNotebookUnavailableException;
 use App\Core\Exception\GoogleSheetReadException;
 use App\Financial\Application\Interfaces\Adapter\GetTotalInvestedAmountAdapterInterface;
 use App\Financial\Application\Interfaces\Usecase\GetTotalInvestedAmountUsecaseInterface;
+use App\Financial\Presentation\Http\Requests\ForceFilterRequest;
 use App\Http\Controllers\Controller;
 use App\Http\Helper\ResponseJsend;
 use Illuminate\Http\JsonResponse;
@@ -19,10 +20,12 @@ class GetTotalInvestedAmountController extends Controller
         private readonly GetTotalInvestedAmountAdapterInterface $adapter,
     ) {}
 
-    public function __invoke(): JsonResponse
+    public function __invoke(ForceFilterRequest $request): JsonResponse
     {
         try {
-            $result = $this->usecase->__invoke();
+            $input = $this->adapter->fromArray($request->validated());
+
+            $result = $this->usecase->__invoke($input);
 
             $response = new ResponseJsend($this->adapter->toArray($result));
 

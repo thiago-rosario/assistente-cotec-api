@@ -48,7 +48,7 @@ Estrutura proposta para novos módulos, subordinada ao `ARCHITECTURE.md` e à or
 app/<Module>/
 ├── Domain/
 │   ├── Entity/<Concept>Entity.php
-│   └── ValueObject/
+│   └── ValueObject/<Concept>ValueObject.php
 ├── Application/
 │   ├── DTO/
 │   └── Interfaces/Repository/<Concept>RepositoryInterface.php
@@ -60,6 +60,7 @@ app/<Module>/
 ```
 
 - Utilizar `declare(strict_types=1);`, namespace explícito, nome singular em PascalCase com sufixo `Entity` e métodos em camelCase.
+- Toda classe de Value Object deve ter o sufixo `ValueObject` e o arquivo deve ter o mesmo nome da classe, como `MonetaryAmountValueObject.php`.
 - Usar o vocabulário de negócio do módulo, em inglês conforme as convenções do código.
 - Declarar tipos de atributos, parâmetros e retornos; usar tipos anuláveis apenas quando o domínio admitir ausência.
 - Utilizar propriedades privadas; usar `readonly` para atributos que não podem mudar e `final` por padrão em novas entidades, salvo necessidade justificada.

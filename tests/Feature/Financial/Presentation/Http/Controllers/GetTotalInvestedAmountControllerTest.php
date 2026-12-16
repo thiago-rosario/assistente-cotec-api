@@ -4,21 +4,12 @@ declare(strict_types=1);
 
 use Google\Service\Exception as GoogleServiceException;
 use Revolution\Google\Sheets\Facades\Sheets;
-use Revolution\Google\Sheets\SheetsClient;
+use Tests\Feature\Financial\FinancialSheetFixture;
 
 const TOTAL_INVESTED_AMOUNT_URI = '/api/web/financial/total-invested-amount';
 
 beforeEach(function (): void {
-    config([
-        'google_sheets.cotec_spreadsheet.spreadsheet_id' => 'notebook-test-spreadsheet',
-        'google_sheets.cotec_spreadsheet.sheets' => [
-            1 => ['key' => 'caderno-tecnico', 'name' => 'CADERNO TÉCNICO'],
-        ],
-        'google_sheets.finance_spreadsheet.spreadsheet_id' => 'fiplan-test-spreadsheet',
-        'google_sheets.finance_spreadsheet.sheets' => [
-            2 => ['key' => 'fiplan', 'name' => 'FIPLAN'],
-        ],
-    ]);
+    FinancialSheetFixture::configure();
 });
 
 it('returns historical payments from the separately configured workbooks with exact JSend metadata', function (): void {
@@ -46,6 +37,9 @@ it('returns historical payments from the separately configured workbooks with ex
             'total_invested_amount' => '1244.57',
             'total_invested_amount_formatted' => 'R$ 1.244,57',
             'meta' => [
+                'applied_filters' => ['force' => []],
+                'excluded_shared_instruments' => 0,
+                'excluded_shared_invested_amount' => '0.00',
                 'partial_coverage' => false,
                 'linked_instruments' => 2,
                 'included_instruments' => 2,
@@ -83,6 +77,9 @@ it('returns the verified portion with metadata for missing, invalid and conflict
             'total_invested_amount' => '123.45',
             'total_invested_amount_formatted' => 'R$ 123,45',
             'meta' => [
+                'applied_filters' => ['force' => []],
+                'excluded_shared_instruments' => 0,
+                'excluded_shared_invested_amount' => '0.00',
                 'partial_coverage' => true,
                 'linked_instruments' => 5,
                 'included_instruments' => 2,
@@ -113,6 +110,9 @@ it('distinguishes a zero paid amount from the absence of linked financial record
             'total_invested_amount' => '0.00',
             'total_invested_amount_formatted' => 'R$ 0,00',
             'meta' => [
+                'applied_filters' => ['force' => []],
+                'excluded_shared_instruments' => 0,
+                'excluded_shared_invested_amount' => '0.00',
                 'partial_coverage' => $partialCoverage,
                 'linked_instruments' => $linkedInstruments,
                 'included_instruments' => $includedInstruments,
@@ -216,26 +216,18 @@ it('reports a financial source configuration error instead of returning zero', f
 
 function expectFinancialIndicatorNotebookRead(array|Throwable $result): void
 {
-    expectFinancialIndicatorSheetRead('notebook-test-spreadsheet', "'CADERNO TÉCNICO'", 'T2:T', $result);
+    if (is_array($result)) {
+        $header = array_shift($result);
+        $result = array_map(static fn (array $row): array => ['PM', 15 => $row[0] ?? null], $result);
+        array_unshift($result, ['FORÇA', 15 => $header[0]]);
+    }
+
+    FinancialSheetFixture::expectRead('notebook-test-spreadsheet', "'CADERNO TÉCNICO'", 'E2:T', $result);
 }
 
 function expectFinancialIndicatorFiplanRead(array|Throwable $result): void
 {
-    expectFinancialIndicatorSheetRead('fiplan-test-spreadsheet', "'FIPLAN'", 'C1:L', $result);
-}
-
-function expectFinancialIndicatorSheetRead(string $spreadsheetId, string $sheet, string $range, array|Throwable $result): void
-{
-    $spreadsheet = Mockery::mock(SheetsClient::class);
-    Sheets::shouldReceive('spreadsheet')->with($spreadsheetId)->once()->andReturn($spreadsheet);
-    $spreadsheet->shouldReceive('sheet')->with($sheet)->once()->andReturnSelf();
-    $spreadsheet->shouldReceive('range')->with($range)->once()->andReturnSelf();
-
-    if ($result instanceof Throwable) {
-        $spreadsheet->shouldReceive('get')->once()->andThrow($result);
-    } else {
-        $spreadsheet->shouldReceive('get')->once()->andReturn(collect($result));
-    }
+    FinancialSheetFixture::expectRead('fiplan-test-spreadsheet', "'FIPLAN'", 'C1:L', $result);
 }
 
 /** @return list<mixed> */

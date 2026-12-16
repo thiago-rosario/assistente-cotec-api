@@ -7,7 +7,7 @@ namespace App\Financial\Domain\ValueObject;
 use Brick\Math\BigDecimal;
 use Brick\Math\Exception\MathException;
 
-final readonly class PaidAmount
+final readonly class MonetaryAmountValueObject
 {
     private function __construct(private BigDecimal $value) {}
 
@@ -39,6 +39,16 @@ final readonly class PaidAmount
     public function plus(self $other): self
     {
         return new self($this->value->plus($other->value));
+    }
+
+    public function minus(self $other): self
+    {
+        return new self($this->value->minus($other->value));
+    }
+
+    public function sign(): int
+    {
+        return $this->value->getSign();
     }
 
     public function equals(self $other): bool
