@@ -7,6 +7,8 @@ use App\BuildPanel\Presentation\Http\Controllers\GetTotalBuildsReadyForInaugurat
 use App\BuildPanel\Presentation\Http\Controllers\GetTotalClaimsController;
 use App\BuildPanel\Presentation\Http\Controllers\GetTotalInauguratedBuildsController;
 use App\Financial\Presentation\Http\Controllers\GetTotalAddendumAmountController;
+use App\Financial\Presentation\Http\Controllers\GetTotalAmountToPayController;
+use App\Financial\Presentation\Http\Controllers\GetTotalCurrentAmountController;
 use App\Financial\Presentation\Http\Controllers\GetTotalInitialAmountController;
 use App\Financial\Presentation\Http\Controllers\GetTotalInvestedAmountController;
 use App\Http\Controllers\GoogleSheetController;
@@ -34,6 +36,8 @@ Route::middleware('throttle:120,1')->group(function (): void {
         ->name('web.financial.')
         ->group(function (): void {
             Route::get('/total-invested-amount', GetTotalInvestedAmountController::class)->name('total-invested-amount');
+            Route::get('/total-amount-to-pay', GetTotalAmountToPayController::class)->name('total-amount-to-pay');
+            Route::get('/total-current-amount', GetTotalCurrentAmountController::class)->name('total-current-amount');
             Route::get('/total-initial-amount', GetTotalInitialAmountController::class)->name('financial.total-initial-amount');
             Route::get('/total-addendum-amount', GetTotalAddendumAmountController::class)->name('financial.total-addendum-amount');
         });
