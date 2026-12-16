@@ -5,14 +5,14 @@ declare(strict_types=1);
 namespace App\Financial\Domain\Service;
 
 use App\Financial\Application\Interfaces\Service\TotalInvestedAmountCalculatorServiceInterface;
-use App\Financial\Domain\ValueObject\InstrumentAmountTotal;
-use App\Financial\Domain\ValueObject\InstrumentSelection;
+use App\Financial\Domain\ValueObject\InstrumentAmountTotalValueObject;
+use App\Financial\Domain\ValueObject\InstrumentSelectionValueObject;
 
 final class TotalInvestedAmountCalculatorService implements TotalInvestedAmountCalculatorServiceInterface
 {
     /** @param list<array{instrument:?string,paidAmount:mixed}> $financialInstruments */
-    public function calculate(InstrumentSelection $selection, array $financialInstruments): InstrumentAmountTotal
+    public function calculate(InstrumentSelectionValueObject $selection, array $financialInstruments): InstrumentAmountTotalValueObject
     {
-        return InstrumentAmountTotal::paid($selection, $financialInstruments);
+        return InstrumentAmountTotalValueObject::paid($selection, $financialInstruments);
     }
 }

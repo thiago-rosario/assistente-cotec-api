@@ -9,8 +9,8 @@ use App\Financial\Application\DTO\GetTotalAddendumAmountOutputDTO;
 use App\Financial\Application\DTO\GetTotalInitialAmountInputDTO;
 use App\Financial\Application\Interfaces\Usecase\GetTotalAddendumAmountUsecaseInterface;
 use App\Financial\Domain\Repository\FinancialInstrumentRepositoryInterface;
-use App\Financial\Domain\ValueObject\GetTotalAddendumAmount;
-use App\Financial\Domain\ValueObject\InstrumentSelection;
+use App\Financial\Domain\ValueObject\GetTotalAddendumAmountValueObject;
+use App\Financial\Domain\ValueObject\InstrumentSelectionValueObject;
 use Psr\Log\LoggerInterface;
 
 class GetTotalAddendumAmountUsecase implements GetTotalAddendumAmountUsecaseInterface
@@ -24,9 +24,9 @@ class GetTotalAddendumAmountUsecase implements GetTotalAddendumAmountUsecaseInte
     public function __invoke(GetTotalInitialAmountInputDTO $input): GetTotalAddendumAmountOutputDTO
     {
         $operationalInstruments = $this->technicalNotebookRepository->fiplanInstrumentsWithForces();
-        $selection = InstrumentSelection::from($operationalInstruments, $input->forces);
+        $selection = InstrumentSelectionValueObject::from($operationalInstruments, $input->forces);
         $financialInstruments = $this->financialInstrumentRepository->initialAndCurrentAmounts();
-        $result = GetTotalAddendumAmount::calculate($selection, $financialInstruments);
+        $result = GetTotalAddendumAmountValueObject::calculate($selection, $financialInstruments);
 
         $instrumentNumbersByWarning = [
             'financial_total_addendum_amount_unknown_forces' => $selection->unknownForceInstruments,

@@ -5,20 +5,20 @@ declare(strict_types=1);
 namespace App\Financial\Domain\Service;
 
 use App\Financial\Application\Interfaces\Service\TotalInitialAmountCalculatorServiceInterface;
-use App\Financial\Domain\ValueObject\InstrumentAmountIndex;
-use App\Financial\Domain\ValueObject\InstrumentSelection;
-use App\Financial\Domain\ValueObject\MonetaryAmount;
-use App\Financial\Domain\ValueObject\TotalInitialAmount;
+use App\Financial\Domain\ValueObject\InstrumentAmountIndexValueObject;
+use App\Financial\Domain\ValueObject\InstrumentSelectionValueObject;
+use App\Financial\Domain\ValueObject\MonetaryAmountValueObject;
+use App\Financial\Domain\ValueObject\TotalInitialAmountValueObject;
 
 class TotalInitialAmountCalculatorService implements TotalInitialAmountCalculatorServiceInterface
 {
-    public function calculate(array $operationalInstruments, array $financialInstruments, array $forces): TotalInitialAmount
+    public function calculate(array $operationalInstruments, array $financialInstruments, array $forces): TotalInitialAmountValueObject
     {
-        $selection = InstrumentSelection::from($operationalInstruments, $forces);
+        $selection = InstrumentSelectionValueObject::from($operationalInstruments, $forces);
         $linked = $selection->linked;
-        $amounts = InstrumentAmountIndex::build($financialInstruments, $linked, 'initialAmount');
-        $total = MonetaryAmount::zero();
-        $excluded = MonetaryAmount::zero();
+        $amounts = InstrumentAmountIndexValueObject::build($financialInstruments, $linked, 'initialAmount');
+        $total = MonetaryAmountValueObject::zero();
+        $excluded = MonetaryAmountValueObject::zero();
         $included = $shared = 0;
         $missing = $invalid = $conflicting = [];
 
@@ -51,7 +51,7 @@ class TotalInitialAmountCalculatorService implements TotalInitialAmountCalculato
             }
         }
 
-        return new TotalInitialAmount(
+        return new TotalInitialAmountValueObject(
             totalInitialAmount: $total->toDecimal(),
             linkedInstruments: count($linked),
             includedInstruments: $included,

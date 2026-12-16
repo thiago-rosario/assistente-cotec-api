@@ -14,7 +14,7 @@ use App\Financial\Application\Usecase\GetTotalInvestedAmountUsecase;
 use App\Financial\Domain\Repository\FinancialInstrumentRepositoryInterface;
 use App\Financial\Domain\Service\TotalInitialAmountCalculatorService;
 use App\Financial\Domain\Service\TotalInvestedAmountCalculatorService;
-use App\Financial\Domain\ValueObject\MonetaryAmount;
+use App\Financial\Domain\ValueObject\MonetaryAmountValueObject;
 use Psr\Log\NullLogger;
 
 it('requires both verified amounts for each balance and only the relevant column for other totals', function (): void {
@@ -81,8 +81,8 @@ it('reconciles all five indicators for identical valid coverage', function (): v
     $balance = (new GetTotalAmountToPayUsecase($notebook, $financial, $logger))($input);
 
     expect($current->totalCurrentAmount)->toBe('9.99')
-        ->and(MonetaryAmount::from($initial->totalInitialAmount)->plus(MonetaryAmount::from($change->totalAddendumAmount))->toDecimal())->toBe($current->totalCurrentAmount)
-        ->and(MonetaryAmount::from($paid->totalInvestedAmount)->plus(MonetaryAmount::from($balance->totalAmountToPay))->toDecimal())->toBe($current->totalCurrentAmount)
+        ->and(MonetaryAmountValueObject::from($initial->totalInitialAmount)->plus(MonetaryAmountValueObject::from($change->totalAddendumAmount))->toDecimal())->toBe($current->totalCurrentAmount)
+        ->and(MonetaryAmountValueObject::from($paid->totalInvestedAmount)->plus(MonetaryAmountValueObject::from($balance->totalAmountToPay))->toDecimal())->toBe($current->totalCurrentAmount)
         ->and($balance->excludedSharedAmountToPay)->toBe('-1.00')
         ->and($balance->instrumentsWithNegativeBalance)->toBe(0);
 });

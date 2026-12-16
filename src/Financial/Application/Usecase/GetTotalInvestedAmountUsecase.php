@@ -10,7 +10,7 @@ use App\Financial\Application\DTO\GetTotalInvestedAmountOutputDTO;
 use App\Financial\Application\Interfaces\Service\TotalInvestedAmountCalculatorServiceInterface;
 use App\Financial\Application\Interfaces\Usecase\GetTotalInvestedAmountUsecaseInterface;
 use App\Financial\Domain\Repository\FinancialInstrumentRepositoryInterface;
-use App\Financial\Domain\ValueObject\InstrumentSelection;
+use App\Financial\Domain\ValueObject\InstrumentSelectionValueObject;
 use Psr\Log\LoggerInterface;
 
 class GetTotalInvestedAmountUsecase implements GetTotalInvestedAmountUsecaseInterface
@@ -24,7 +24,7 @@ class GetTotalInvestedAmountUsecase implements GetTotalInvestedAmountUsecaseInte
 
     public function __invoke(ForceFilterInputDTO $input): GetTotalInvestedAmountOutputDTO
     {
-        $selection = InstrumentSelection::from($this->technicalNotebookRepository->fiplanInstrumentsWithForces(), $input->forces);
+        $selection = InstrumentSelectionValueObject::from($this->technicalNotebookRepository->fiplanInstrumentsWithForces(), $input->forces);
         $financialInstruments = $this->financialInstrumentRepository->all();
         $result = $this->calculator->calculate($selection, $financialInstruments);
 

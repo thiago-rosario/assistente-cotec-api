@@ -9,8 +9,8 @@ use App\Financial\Application\DTO\ForceFilterInputDTO;
 use App\Financial\Application\DTO\GetTotalAmountToPayOutputDTO;
 use App\Financial\Application\Interfaces\Usecase\GetTotalAmountToPayUsecaseInterface;
 use App\Financial\Domain\Repository\FinancialInstrumentRepositoryInterface;
-use App\Financial\Domain\ValueObject\InstrumentAmountTotal;
-use App\Financial\Domain\ValueObject\InstrumentSelection;
+use App\Financial\Domain\ValueObject\InstrumentAmountTotalValueObject;
+use App\Financial\Domain\ValueObject\InstrumentSelectionValueObject;
 use Psr\Log\LoggerInterface;
 
 class GetTotalAmountToPayUsecase implements GetTotalAmountToPayUsecaseInterface
@@ -23,9 +23,9 @@ class GetTotalAmountToPayUsecase implements GetTotalAmountToPayUsecaseInterface
 
     public function __invoke(ForceFilterInputDTO $input): GetTotalAmountToPayOutputDTO
     {
-        $selection = InstrumentSelection::from($this->technicalNotebookRepository->fiplanInstrumentsWithForces(), $input->forces);
+        $selection = InstrumentSelectionValueObject::from($this->technicalNotebookRepository->fiplanInstrumentsWithForces(), $input->forces);
         $financialInstruments = $this->financialInstrumentRepository->currentAndPaidAmounts();
-        $result = InstrumentAmountTotal::toPay($selection, $financialInstruments);
+        $result = InstrumentAmountTotalValueObject::toPay($selection, $financialInstruments);
 
         $instrumentNumbersByWarning = [
             'financial_total_amount_to_pay_unknown_forces' => $selection->unknownForceInstruments,
