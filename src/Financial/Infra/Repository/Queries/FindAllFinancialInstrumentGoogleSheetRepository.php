@@ -103,4 +103,19 @@ final readonly class FindAllFinancialInstrumentGoogleSheetRepository
     {
         return is_string($header) ? Str::of($header)->squish()->ascii()->upper()->toString() : '';
     }
+
+    /** @return list<array{instrument: string|null, currentAmount: mixed}> */
+    public function currentAmounts(): array
+    {
+        return $this->readAmounts('C1:I', [6 => ['VALOR ATUAL', 'currentAmount']]);
+    }
+
+    /** @return list<array{instrument: string|null, currentAmount: mixed, paidAmount: mixed}> */
+    public function currentAndPaidAmounts(): array
+    {
+        return $this->readAmounts(self::FiplanRange, [
+            6 => ['VALOR ATUAL', 'currentAmount'],
+            self::PaidAmountColumn => ['VALORES ACUMULADOS PAGO', 'paidAmount'],
+        ]);
+    }
 }

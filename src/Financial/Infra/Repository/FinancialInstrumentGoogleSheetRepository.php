@@ -29,4 +29,16 @@ final readonly class FinancialInstrumentGoogleSheetRepository implements Financi
     {
         return $this->findAllRepository->initialAndCurrentAmounts();
     }
+
+    /** @return list<array{instrument: string|null, currentAmount: mixed}> */
+    public function currentAmounts(): array
+    {
+        return $this->findAllRepository->currentAmounts();
+    }
+
+    /** @return list<array{instrument: string|null, currentAmount: mixed, paidAmount: mixed}> */
+    public function currentAndPaidAmounts(): array
+    {
+        return $this->findAllRepository->currentAndPaidAmounts();
+    }
 }
