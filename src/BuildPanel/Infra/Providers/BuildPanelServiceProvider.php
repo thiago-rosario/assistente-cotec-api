@@ -10,6 +10,7 @@ use App\BuildPanel\Application\Interfaces\Adapter\GetTotalBuildsInProgressAdapte
 use App\BuildPanel\Application\Interfaces\Adapter\GetTotalBuildsReadyForInaugurationAdapterInterface;
 use App\BuildPanel\Application\Interfaces\Adapter\GetTotalClaimsAdapterInterface;
 use App\BuildPanel\Application\Interfaces\Adapter\GetTotalInauguratedBuildsAdapterInterface;
+use App\BuildPanel\Application\Interfaces\Adapter\GetWorksAdapterInterface;
 use App\BuildPanel\Application\Interfaces\Mapper\TechnicalNotebookSheetMapperInterface;
 use App\BuildPanel\Application\Interfaces\Service\MunicipalityExtractorServiceInterface;
 use App\BuildPanel\Application\Interfaces\Usecase\GetForceDistributionUsecaseInterface;
@@ -17,6 +18,7 @@ use App\BuildPanel\Application\Interfaces\Usecase\GetTotalBuildsInProgressUsecas
 use App\BuildPanel\Application\Interfaces\Usecase\GetTotalBuildsReadyForInaugurationUsecaseInterface;
 use App\BuildPanel\Application\Interfaces\Usecase\GetTotalClaimsUsecaseInterface;
 use App\BuildPanel\Application\Interfaces\Usecase\GetTotalInauguratedBuildsUsecaseInterface;
+use App\BuildPanel\Application\Interfaces\Usecase\GetWorksUsecaseInterface;
 use App\BuildPanel\Application\Interfaces\Usecase\SearchTechnicalNotebookUsecaseInterface;
 use App\BuildPanel\Application\Service\MunicipalityExtractorService;
 use App\BuildPanel\Application\Usecase\GetForceDistributionUsecase;
@@ -24,18 +26,22 @@ use App\BuildPanel\Application\Usecase\GetTotalBuildsInProgressUsecase;
 use App\BuildPanel\Application\Usecase\GetTotalBuildsReadyForInaugurationUsecase;
 use App\BuildPanel\Application\Usecase\GetTotalClaimsUsecase;
 use App\BuildPanel\Application\Usecase\GetTotalInauguratedBuildsUsecase;
+use App\BuildPanel\Application\Usecase\GetWorksUsecase;
 use App\BuildPanel\Application\Usecase\SearchTechnicalNotebookUsecase;
 use App\BuildPanel\Domain\Repository\ForceDistributionRepositoryInterface;
 use App\BuildPanel\Domain\Repository\TechnicalNotebookRepositoryInterface;
+use App\BuildPanel\Domain\Repository\WorksRepositoryInterface;
 use App\BuildPanel\Infra\Adapter\BuildPanelWhatsappMessageAdapter;
 use App\BuildPanel\Infra\Adapter\GetForceDistributionAdapter;
 use App\BuildPanel\Infra\Adapter\GetTotalBuildsInProgressAdapter;
 use App\BuildPanel\Infra\Adapter\GetTotalBuildsReadyForInaugurationAdapter;
 use App\BuildPanel\Infra\Adapter\GetTotalClaimsAdapter;
 use App\BuildPanel\Infra\Adapter\GetTotalInauguratedBuildsAdapter;
+use App\BuildPanel\Infra\Adapter\GetWorksAdapter;
 use App\BuildPanel\Infra\Mapper\TechnicalNotebookSheetMapper;
 use App\BuildPanel\Infra\Repository\ForceDistributionGoogleSheetRepository;
 use App\BuildPanel\Infra\Repository\TechnicalNotebookGoogleSheetRepository;
+use App\BuildPanel\Infra\Repository\WorksGoogleSheetRepository;
 use Illuminate\Support\ServiceProvider;
 
 class BuildPanelServiceProvider extends ServiceProvider
@@ -44,6 +50,7 @@ class BuildPanelServiceProvider extends ServiceProvider
     {
         $this->app->bind(GetTotalBuildsReadyForInaugurationUsecaseInterface::class, GetTotalBuildsReadyForInaugurationUsecase::class);
         $this->app->bind(GetForceDistributionUsecaseInterface::class, GetForceDistributionUsecase::class);
+        $this->app->bind(GetWorksUsecaseInterface::class, GetWorksUsecase::class);
         $this->app->bind(GetTotalClaimsUsecaseInterface::class, GetTotalClaimsUsecase::class);
         $this->app->bind(GetTotalInauguratedBuildsUsecaseInterface::class, GetTotalInauguratedBuildsUsecase::class);
         $this->app->bind(GetTotalBuildsInProgressUsecaseInterface::class, GetTotalBuildsInProgressUsecase::class);
@@ -52,9 +59,11 @@ class BuildPanelServiceProvider extends ServiceProvider
         $this->app->bind(BuildPanelWhatsappMessageAdapterInterface::class, BuildPanelWhatsappMessageAdapter::class);
         $this->app->bind(TechnicalNotebookSheetMapperInterface::class, TechnicalNotebookSheetMapper::class);
         $this->app->bind(ForceDistributionRepositoryInterface::class, ForceDistributionGoogleSheetRepository::class);
+        $this->app->bind(WorksRepositoryInterface::class, WorksGoogleSheetRepository::class);
         $this->app->bind(TechnicalNotebookRepositoryInterface::class, TechnicalNotebookGoogleSheetRepository::class);
         $this->app->bind(GetTotalBuildsReadyForInaugurationAdapterInterface::class, GetTotalBuildsReadyForInaugurationAdapter::class);
         $this->app->bind(GetForceDistributionAdapterInterface::class, GetForceDistributionAdapter::class);
+        $this->app->bind(GetWorksAdapterInterface::class, GetWorksAdapter::class);
         $this->app->bind(GetTotalClaimsAdapterInterface::class, GetTotalClaimsAdapter::class);
         $this->app->bind(GetTotalInauguratedBuildsAdapterInterface::class, GetTotalInauguratedBuildsAdapter::class);
         $this->app->bind(GetTotalBuildsInProgressAdapterInterface::class, GetTotalBuildsInProgressAdapter::class);
