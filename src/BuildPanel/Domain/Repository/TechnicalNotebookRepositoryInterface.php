@@ -26,6 +26,11 @@ interface TechnicalNotebookRepositoryInterface
     public function buildInaugurationRecords(): array;
 
     /**
+     * @return list<string|null> FIPLAN instrument references in source order.
+     */
+    public function fiplanInstruments(): array;
+
+    /**
      * Retorna os dados do caderno técnico de um município.
      *
      * @return list<TechnicalNotebookEntity>

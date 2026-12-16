@@ -9,6 +9,7 @@ use App\BuildPanel\Infra\Repository\Queries\FindAllTechnicalNotebookGoogleSheetR
 use App\BuildPanel\Infra\Repository\Queries\FindTechnicalNotebookBuildInaugurationRecordsGoogleSheetRepository;
 use App\BuildPanel\Infra\Repository\Queries\FindTechnicalNotebookByMunicipalityGoogleSheetRepository;
 use App\BuildPanel\Infra\Repository\Queries\FindTechnicalNotebookClaimStagesGoogleSheetRepository;
+use App\BuildPanel\Infra\Repository\Queries\FindTechnicalNotebookFiplanInstrumentsGoogleSheetRepository;
 
 final readonly class TechnicalNotebookGoogleSheetRepository implements TechnicalNotebookRepositoryInterface
 {
@@ -17,6 +18,7 @@ final readonly class TechnicalNotebookGoogleSheetRepository implements Technical
         private FindTechnicalNotebookByMunicipalityGoogleSheetRepository $findByMunicipalityRepository,
         private FindTechnicalNotebookClaimStagesGoogleSheetRepository $findClaimStagesRepository,
         private FindTechnicalNotebookBuildInaugurationRecordsGoogleSheetRepository $findBuildInaugurationRecordsRepository,
+        private FindTechnicalNotebookFiplanInstrumentsGoogleSheetRepository $findFiplanInstrumentsRepository,
     ) {}
 
     public function all(): array
@@ -32,6 +34,11 @@ final readonly class TechnicalNotebookGoogleSheetRepository implements Technical
     public function buildInaugurationRecords(): array
     {
         return $this->findBuildInaugurationRecordsRepository->buildInaugurationRecords();
+    }
+
+    public function fiplanInstruments(): array
+    {
+        return $this->findFiplanInstrumentsRepository->fiplanInstruments();
     }
 
     public function findByMunicipality(string $municipality): array

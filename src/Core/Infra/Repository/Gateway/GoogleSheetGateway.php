@@ -23,6 +23,11 @@ final readonly class GoogleSheetGateway implements GoogleSheetRepositoryInterfac
         return $this->readGoogleSheetRepository->readSheet($sheet);
     }
 
+    public function readRange(GoogleSheetEntity $sheet, string $range): array
+    {
+        return $this->readGoogleSheetRepository->readRange($sheet, $range);
+    }
+
     public function searchSheet(GoogleSheetEntity $sheet, string $search): array
     {
         return $this->searchGoogleSheetRepository->searchSheet($sheet, $search);

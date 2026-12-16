@@ -6,6 +6,7 @@ use App\BuildPanel\Presentation\Http\Controllers\GetTotalBuildsInProgressControl
 use App\BuildPanel\Presentation\Http\Controllers\GetTotalBuildsReadyForInaugurationController;
 use App\BuildPanel\Presentation\Http\Controllers\GetTotalClaimsController;
 use App\BuildPanel\Presentation\Http\Controllers\GetTotalInauguratedBuildsController;
+use App\Financial\Presentation\Http\Controllers\GetTotalInvestedAmountController;
 use App\Http\Controllers\GoogleSheetController;
 use App\Http\Controllers\SearchGoogleSheetController;
 use App\Http\Controllers\WhatsappMessageController;
@@ -25,6 +26,12 @@ Route::middleware('throttle:120,1')->group(function (): void {
             Route::get('/total-builds-ready-for-inauguration', GetTotalBuildsReadyForInaugurationController::class)->name('total-builds-ready-for-inauguration');
             Route::get('/total-inaugurated-builds', GetTotalInauguratedBuildsController::class)->name('total-inaugurated-builds');
             Route::get('/total-builds-in-progress', GetTotalBuildsInProgressController::class)->name('total-builds-in-progress');
+        });
+
+    Route::prefix('web/financial')
+        ->name('web.financial.')
+        ->group(function (): void {
+            Route::get('/total-invested-amount', GetTotalInvestedAmountController::class)->name('total-invested-amount');
         });
 
     Route::get('/google-sheet', GoogleSheetController::class);

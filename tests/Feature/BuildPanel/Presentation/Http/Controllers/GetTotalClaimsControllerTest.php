@@ -2,13 +2,11 @@
 
 declare(strict_types=1);
 
-use App\Models\User;
 use Google\Service\Exception as GoogleServiceException;
-use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Sleep;
 use Revolution\Google\Sheets\Facades\Sheets;
 
-pest()->use(LazilyRefreshDatabase::class);
+const TOTAL_CLAIMS_URI = '/api/web/build-panel/overview/claims';
 
 beforeEach(function (): void {
     config([
@@ -23,16 +21,16 @@ afterEach(function (): void {
     Sleep::fake(false);
 });
 
-it('requires authentication before querying the technical notebook', function (): void {
-    Sheets::shouldReceive('spreadsheet')->never();
+it('exposes the claims overview without requiring a bearer token', function (): void {
+    mockTechnicalNotebookClaimStageRange();
+    Sheets::shouldReceive('get')->once()->andReturn(collect([['ETAPA PLEITO'], ['PLEITO']]));
 
-    $response = $this->getJson('/api/web/build-panel/overview/pleas');
+    $response = $this->getJson(TOTAL_CLAIMS_URI);
 
-    $response->assertUnauthorized();
+    $response->assertOk()->assertJsonPath('data.totalClaims', 1);
 });
 
-it('returns only the total of qualifying source rows for a valid bearer token', function (): void {
-    $token = User::factory()->create()->createToken('build-panel-test')->plainTextToken;
+it('returns only the total of qualifying source rows', function (): void {
     mockTechnicalNotebookClaimStageRange();
     Sheets::shouldReceive('get')->once()->andReturn(collect([
         ['ETAPA PLEITO'],
@@ -48,33 +46,31 @@ it('returns only the total of qualifying source rows for a valid bearer token', 
         ['PLEITO EM ANÁLISE'],
     ]));
 
-    $response = $this->withToken($token)->getJson('/api/web/build-panel/overview/pleas');
+    $response = $this->getJson(TOTAL_CLAIMS_URI);
 
     $response->assertOk()->assertExactJson([
         'status' => 'success',
-        'data' => ['total_pleas' => 3],
-    ])->assertJsonPath('data.total_pleas', 3);
+        'data' => ['totalClaims' => 3],
+    ])->assertJsonPath('data.totalClaims', 3);
 });
 
 it('returns zero when the valid source has no operational rows', function (): void {
-    $this->actingAs(User::factory()->make(), 'sanctum');
     mockTechnicalNotebookClaimStageRange();
     Sheets::shouldReceive('get')->once()->andReturn(collect([['ETAPA PLEITO']]));
 
-    $response = $this->getJson('/api/web/build-panel/overview/pleas');
+    $response = $this->getJson(TOTAL_CLAIMS_URI);
 
     $response->assertOk()->assertExactJson([
         'status' => 'success',
-        'data' => ['total_pleas' => 0],
-    ])->assertJsonPath('data.total_pleas', 0);
+        'data' => ['totalClaims' => 0],
+    ])->assertJsonPath('data.totalClaims', 0);
 });
 
 it('reports the missing mandatory column as a source structure error', function (array $rows): void {
-    $this->actingAs(User::factory()->make(), 'sanctum');
     mockTechnicalNotebookClaimStageRange();
     Sheets::shouldReceive('get')->once()->andReturn(collect($rows));
 
-    $response = $this->getJson('/api/web/build-panel/overview/pleas');
+    $response = $this->getJson(TOTAL_CLAIMS_URI);
 
     $response->assertInternalServerError()->assertExactJson([
         'status' => 'error',
@@ -88,11 +84,10 @@ it('reports the missing mandatory column as a source structure error', function 
 ]);
 
 it('reports an unavailable source when the technical notebook is unconfigured', function (): void {
-    $this->actingAs(User::factory()->make(), 'sanctum');
     config(['google_sheets.cotec_spreadsheet.sheets' => []]);
     Sheets::shouldReceive('spreadsheet')->never();
 
-    $response = $this->getJson('/api/web/build-panel/overview/pleas');
+    $response = $this->getJson(TOTAL_CLAIMS_URI);
 
     $response->assertServiceUnavailable()->assertExactJson([
         'status' => 'error',
@@ -103,12 +98,11 @@ it('reports an unavailable source when the technical notebook is unconfigured', 
 });
 
 it('reports an unavailable source when the provider cannot serve the notebook', function (int $status, int $attempts): void {
-    $this->actingAs(User::factory()->make(), 'sanctum');
     Sleep::fake();
     mockTechnicalNotebookClaimStageRange($attempts);
     Sheets::shouldReceive('get')->times($attempts)->andThrow(new GoogleServiceException('Provider failure', $status));
 
-    $response = $this->getJson('/api/web/build-panel/overview/pleas');
+    $response = $this->getJson(TOTAL_CLAIMS_URI);
 
     $response->assertServiceUnavailable()->assertExactJson([
         'status' => 'error',
@@ -122,11 +116,10 @@ it('reports an unavailable source when the provider cannot serve the notebook', 
 ]);
 
 it('reports a source read failure with the existing integration error', function (): void {
-    $this->actingAs(User::factory()->make(), 'sanctum');
     mockTechnicalNotebookClaimStageRange();
     Sheets::shouldReceive('get')->once()->andThrow(new RuntimeException('Provider read failure'));
 
-    $response = $this->getJson('/api/web/build-panel/overview/pleas');
+    $response = $this->getJson(TOTAL_CLAIMS_URI);
 
     $response->assertInternalServerError()->assertExactJson([
         'status' => 'error',
