@@ -4,17 +4,21 @@ declare(strict_types=1);
 
 namespace App\Financial\Infra\Providers;
 
+use App\Financial\Application\Interfaces\Adapter\GetTotalAddendumAmountAdapterInterface;
 use App\Financial\Application\Interfaces\Adapter\GetTotalInitialAmountAdapterInterface;
 use App\Financial\Application\Interfaces\Adapter\GetTotalInvestedAmountAdapterInterface;
 use App\Financial\Application\Interfaces\Service\TotalInitialAmountCalculatorServiceInterface;
 use App\Financial\Application\Interfaces\Service\TotalInvestedAmountCalculatorServiceInterface;
+use App\Financial\Application\Interfaces\Usecase\GetTotalAddendumAmountUsecaseInterface;
 use App\Financial\Application\Interfaces\Usecase\GetTotalInitialAmountUsecaseInterface;
 use App\Financial\Application\Interfaces\Usecase\GetTotalInvestedAmountUsecaseInterface;
+use App\Financial\Application\Usecase\GetTotalAddendumAmountUsecase;
 use App\Financial\Application\Usecase\GetTotalInitialAmountUsecase;
 use App\Financial\Application\Usecase\GetTotalInvestedAmountUsecase;
 use App\Financial\Domain\Repository\FinancialInstrumentRepositoryInterface;
 use App\Financial\Domain\Service\TotalInitialAmountCalculatorService;
 use App\Financial\Domain\Service\TotalInvestedAmountCalculatorService;
+use App\Financial\Infra\Adapter\GetTotalAddendumAmountAdapter;
 use App\Financial\Infra\Adapter\GetTotalInitialAmountAdapter;
 use App\Financial\Infra\Adapter\GetTotalInvestedAmountAdapter;
 use App\Financial\Infra\Repository\FinancialInstrumentGoogleSheetRepository;
@@ -24,8 +28,10 @@ class FinancialServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->bind(GetTotalAddendumAmountUsecaseInterface::class, GetTotalAddendumAmountUsecase::class);
         $this->app->bind(GetTotalInitialAmountUsecaseInterface::class, GetTotalInitialAmountUsecase::class);
         $this->app->bind(GetTotalInvestedAmountUsecaseInterface::class, GetTotalInvestedAmountUsecase::class);
+        $this->app->bind(GetTotalAddendumAmountAdapterInterface::class, GetTotalAddendumAmountAdapter::class);
         $this->app->bind(GetTotalInitialAmountAdapterInterface::class, GetTotalInitialAmountAdapter::class);
         $this->app->bind(GetTotalInvestedAmountAdapterInterface::class, GetTotalInvestedAmountAdapter::class);
         $this->app->bind(TotalInitialAmountCalculatorServiceInterface::class, TotalInitialAmountCalculatorService::class);

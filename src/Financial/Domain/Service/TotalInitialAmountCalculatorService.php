@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Financial\Domain\Service;
 
-use App\BuildPanel\Domain\Enum\ForceEnum;
 use App\Financial\Application\Interfaces\Service\TotalInitialAmountCalculatorServiceInterface;
 use App\Financial\Domain\ValueObject\InstrumentAmountIndex;
+use App\Financial\Domain\ValueObject\InstrumentSelection;
 use App\Financial\Domain\ValueObject\MonetaryAmount;
 use App\Financial\Domain\ValueObject\TotalInitialAmount;
 
@@ -14,31 +14,8 @@ class TotalInitialAmountCalculatorService implements TotalInitialAmountCalculato
 {
     public function calculate(array $operationalInstruments, array $financialInstruments, array $forces): TotalInitialAmount
     {
-        $associations = [];
-        $unknown = [];
-        foreach ($operationalInstruments as $row) {
-            $instrument = InstrumentAmountIndex::normalizeInstrument($row['instrument']);
-            if ($instrument === '') {
-                continue;
-            }
-
-            $force = is_string($row['force']) ? ForceEnum::tryFrom(ForceEnum::normalize($row['force'])) : null;
-            if ($force === null) {
-                $unknown[$instrument] = $instrument;
-            }
-            $associations[$instrument][$force?->value ?? ''] = true;
-        }
-
-        $selected = array_fill_keys(array_column($forces, 'value'), true);
-        $linked = [];
-        foreach ($associations as $instrument => $associated) {
-            if ($selected !== [] && ! array_intersect_key($associated, $selected)) {
-                continue;
-            }
-
-            $linked[$instrument] = $selected !== [] && array_diff_key($associated, $selected) !== [];
-        }
-
+        $selection = InstrumentSelection::from($operationalInstruments, $forces);
+        $linked = $selection->linked;
         $amounts = InstrumentAmountIndex::build($financialInstruments, $linked, 'initialAmount');
         $total = MonetaryAmount::zero();
         $excluded = MonetaryAmount::zero();
@@ -83,7 +60,7 @@ class TotalInitialAmountCalculatorService implements TotalInitialAmountCalculato
             conflictingInitialAmounts: $conflicting,
             excludedSharedInstruments: $shared,
             excludedSharedInitialAmount: $excluded->toDecimal(),
-            unknownForceInstruments: array_values($unknown),
+            unknownForceInstruments: $selection->unknownForceInstruments,
         );
     }
 }

@@ -6,7 +6,7 @@ use Google\Service\Exception as GoogleServiceException;
 use Revolution\Google\Sheets\Facades\Sheets;
 use Tests\Feature\Financial\FinancialSheetFixture;
 
-const TOTAL_INITIAL_AMOUNT_URI = '/api/financial/total-initial-amount';
+const TOTAL_INITIAL_AMOUNT_URI = '/api/web/financial/total-initial-amount';
 
 beforeEach(function (): void {
     FinancialSheetFixture::configure();

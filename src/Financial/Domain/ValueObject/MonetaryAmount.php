@@ -41,6 +41,16 @@ final readonly class MonetaryAmount
         return new self($this->value->plus($other->value));
     }
 
+    public function minus(self $other): self
+    {
+        return new self($this->value->minus($other->value));
+    }
+
+    public function sign(): int
+    {
+        return $this->value->getSign();
+    }
+
     public function equals(self $other): bool
     {
         return $this->value->isEqualTo($other->value);

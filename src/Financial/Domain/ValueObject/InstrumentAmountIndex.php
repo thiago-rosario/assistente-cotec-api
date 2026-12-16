@@ -7,9 +7,9 @@ namespace App\Financial\Domain\ValueObject;
 final class InstrumentAmountIndex
 {
     /**
-     * @param  list<array{instrument: string|null, paidAmount?: mixed, initialAmount?: mixed}>  $financialInstruments
+     * @param  list<array{instrument: string|null, paidAmount?: mixed, initialAmount?: mixed, currentAmount?: mixed}>  $financialInstruments
      * @param  array<array-key, mixed>  $linkedInstruments
-     * @param  'initialAmount'|'paidAmount'  $key
+     * @param  'initialAmount'|'currentAmount'|'paidAmount'  $key
      * @return array<array-key, array{amount: MonetaryAmount|null, invalid: bool, conflicting: bool}>
      */
     public static function build(array $financialInstruments, array $linkedInstruments, string $key): array
@@ -23,7 +23,7 @@ final class InstrumentAmountIndex
                 continue;
             }
 
-            $amount = MonetaryAmount::from($record[$key]);
+            $amount = MonetaryAmount::from($record[$key] ?? null);
             $entry = $entries[$instrument] ?? ['amount' => null, 'invalid' => false, 'conflicting' => false];
 
             if ($amount === null) {

@@ -26,43 +26,53 @@ final readonly class FindAllFinancialInstrumentGoogleSheetRepository
      */
     public function findAll(): array
     {
-        return $this->readAmounts(self::FiplanRange, self::PaidAmountColumn, 'VALORES ACUMULADOS PAGO', 'paidAmount');
+        return $this->readAmounts(self::FiplanRange, [self::PaidAmountColumn => ['VALORES ACUMULADOS PAGO', 'paidAmount']]);
     }
 
     /** @return list<array{instrument: string|null, initialAmount: mixed}> */
     public function initialAmounts(): array
     {
-        return $this->readAmounts('C1:H', 5, 'VALOR INICIAL', 'initialAmount');
+        return $this->readAmounts('C1:H', [5 => ['VALOR INICIAL', 'initialAmount']]);
+    }
+
+    /** @return list<array{instrument: string|null, initialAmount: mixed, currentAmount: mixed}> */
+    public function initialAndCurrentAmounts(): array
+    {
+        return $this->readAmounts('C1:I', [
+            5 => ['VALOR INICIAL', 'initialAmount'],
+            6 => ['VALOR ATUAL', 'currentAmount'],
+        ]);
     }
 
     /**
-     * @param  'paidAmount'|'initialAmount'  $key
+     * @param  array<int, array{string, string}>  $columns
      * @return list<array<string,mixed>>
      */
-    private function readAmounts(string $range, int $column, string $label, string $key): array
+    private function readAmounts(string $range, array $columns): array
     {
         $sheet = $this->sheet();
         $rows = $this->repository->readRange($sheet, $range);
         $header = array_shift($rows) ?? [];
 
-        if (
-            $this->normalizeHeader($header[self::InstrumentColumn] ?? null) !== 'NUMERO DO INSTRUMENTO'
-            || $this->normalizeHeader($header[$column] ?? null) !== $label
-        ) {
-            throw new GoogleSheetReadException(
-                message: "As colunas NÚMERO DO INSTRUMENTO e {$label} são obrigatórias no FIPLAN.",
-                spreadsheetId: $sheet->spreadsheetId,
-                sheet: $sheet->toDiagnosticArray(),
-            );
+        foreach ($columns as $column => [$label]) {
+            if ($this->normalizeHeader($header[self::InstrumentColumn] ?? null) !== 'NUMERO DO INSTRUMENTO'
+                || $this->normalizeHeader($header[$column] ?? null) !== $label) {
+                throw new GoogleSheetReadException(
+                    message: "As colunas NÚMERO DO INSTRUMENTO e {$label} são obrigatórias no FIPLAN.",
+                    spreadsheetId: $sheet->spreadsheetId,
+                    sheet: $sheet->toDiagnosticArray(),
+                );
+            }
         }
 
-        return array_map(static function (array $row) use ($column, $key): array {
+        return array_map(static function (array $row) use ($columns): array {
             $instrument = $row[self::InstrumentColumn] ?? null;
+            $record = ['instrument' => is_string($instrument) || is_int($instrument) ? (string) $instrument : null];
+            foreach ($columns as $column => [, $key]) {
+                $record[$key] = $row[$column] ?? null;
+            }
 
-            return [
-                'instrument' => is_string($instrument) || is_int($instrument) ? (string) $instrument : null,
-                $key => $row[$column] ?? null,
-            ];
+            return $record;
         }, $rows);
     }
 
