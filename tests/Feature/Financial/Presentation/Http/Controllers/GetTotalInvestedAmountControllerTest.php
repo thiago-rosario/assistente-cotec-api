@@ -37,6 +37,9 @@ it('returns historical payments from the separately configured workbooks with ex
             'total_invested_amount' => '1244.57',
             'total_invested_amount_formatted' => 'R$ 1.244,57',
             'meta' => [
+                'applied_filters' => ['force' => []],
+                'excluded_shared_instruments' => 0,
+                'excluded_shared_invested_amount' => '0.00',
                 'partial_coverage' => false,
                 'linked_instruments' => 2,
                 'included_instruments' => 2,
@@ -74,6 +77,9 @@ it('returns the verified portion with metadata for missing, invalid and conflict
             'total_invested_amount' => '123.45',
             'total_invested_amount_formatted' => 'R$ 123,45',
             'meta' => [
+                'applied_filters' => ['force' => []],
+                'excluded_shared_instruments' => 0,
+                'excluded_shared_invested_amount' => '0.00',
                 'partial_coverage' => true,
                 'linked_instruments' => 5,
                 'included_instruments' => 2,
@@ -104,6 +110,9 @@ it('distinguishes a zero paid amount from the absence of linked financial record
             'total_invested_amount' => '0.00',
             'total_invested_amount_formatted' => 'R$ 0,00',
             'meta' => [
+                'applied_filters' => ['force' => []],
+                'excluded_shared_instruments' => 0,
+                'excluded_shared_invested_amount' => '0.00',
                 'partial_coverage' => $partialCoverage,
                 'linked_instruments' => $linkedInstruments,
                 'included_instruments' => $includedInstruments,
@@ -207,7 +216,13 @@ it('reports a financial source configuration error instead of returning zero', f
 
 function expectFinancialIndicatorNotebookRead(array|Throwable $result): void
 {
-    FinancialSheetFixture::expectRead('notebook-test-spreadsheet', "'CADERNO TÉCNICO'", 'T2:T', $result);
+    if (is_array($result)) {
+        $header = array_shift($result);
+        $result = array_map(static fn (array $row): array => ['PM', 15 => $row[0] ?? null], $result);
+        array_unshift($result, ['FORÇA', 15 => $header[0]]);
+    }
+
+    FinancialSheetFixture::expectRead('notebook-test-spreadsheet', "'CADERNO TÉCNICO'", 'E2:T', $result);
 }
 
 function expectFinancialIndicatorFiplanRead(array|Throwable $result): void

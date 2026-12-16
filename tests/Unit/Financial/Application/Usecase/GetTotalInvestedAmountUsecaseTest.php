@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\BuildPanel\Domain\Repository\TechnicalNotebookRepositoryInterface;
+use App\Financial\Application\DTO\ForceFilterInputDTO;
 use App\Financial\Application\Usecase\GetTotalInvestedAmountUsecase;
 use App\Financial\Domain\Repository\FinancialInstrumentRepositoryInterface;
 use App\Financial\Domain\Service\TotalInvestedAmountCalculatorService;
@@ -10,14 +11,14 @@ use Psr\Log\LoggerInterface;
 
 it('sums only the paid amounts of distinct linked instruments at cent precision', function (): void {
     $notebook = $this->createMock(TechnicalNotebookRepositoryInterface::class);
-    $notebook->expects($this->once())->method('fiplanInstruments')->willReturn([
-        '90101.0001.21.0000001-1',
-        "\u{00A0}90101.0001.21.0000001–1\t",
-        '90101.0001.21.0000002-2',
-        '90101.0001.21.0000003-3',
-        null,
-        '',
-        " \t\u{00A0}",
+    $notebook->expects($this->once())->method('fiplanInstrumentsWithForces')->willReturn([
+        ['force' => 'PM', 'instrument' => '90101.0001.21.0000001-1'],
+        ['force' => 'PM', 'instrument' => "\u{00A0}90101.0001.21.0000001–1\t"],
+        ['force' => 'PM', 'instrument' => '90101.0001.21.0000002-2'],
+        ['force' => 'PM', 'instrument' => '90101.0001.21.0000003-3'],
+        ['force' => 'PM', 'instrument' => null],
+        ['force' => 'PM', 'instrument' => ''],
+        ['force' => 'PM', 'instrument' => " \t\u{00A0}"],
     ]);
     $financialInstruments = $this->createMock(FinancialInstrumentRepositoryInterface::class);
     $financialInstruments->expects($this->once())->method('all')->willReturn([
@@ -33,7 +34,7 @@ it('sums only the paid amounts of distinct linked instruments at cent precision'
     $logger->expects($this->never())->method('warning');
     $usecase = new GetTotalInvestedAmountUsecase($notebook, $financialInstruments, new TotalInvestedAmountCalculatorService, $logger);
 
-    $result = $usecase();
+    $result = $usecase(new ForceFilterInputDTO([]));
 
     expect($result->totalInvestedAmount)->toBe('123456789.30')
         ->and($result->partialCoverage)->toBeFalse()
@@ -46,12 +47,12 @@ it('sums only the paid amounts of distinct linked instruments at cent precision'
 
 it('logs grouped inconsistencies and excludes the affected instruments from the verified amount', function (): void {
     $notebook = $this->createStub(TechnicalNotebookRepositoryInterface::class);
-    $notebook->method('fiplanInstruments')->willReturn([
-        '90101.0001.21.0000001-1',
-        '90101.0001.21.0000002-2',
-        '90101.0001.21.0000003-3',
-        '90101.0001.21.0000004-4',
-        '90101.0001.21.0000005-5',
+    $notebook->method('fiplanInstrumentsWithForces')->willReturn([
+        ['force' => 'PM', 'instrument' => '90101.0001.21.0000001-1'],
+        ['force' => 'PM', 'instrument' => '90101.0001.21.0000002-2'],
+        ['force' => 'PM', 'instrument' => '90101.0001.21.0000003-3'],
+        ['force' => 'PM', 'instrument' => '90101.0001.21.0000004-4'],
+        ['force' => 'PM', 'instrument' => '90101.0001.21.0000005-5'],
     ]);
     $financialInstruments = $this->createStub(FinancialInstrumentRepositoryInterface::class);
     $financialInstruments->method('all')->willReturn([
@@ -76,7 +77,7 @@ it('logs grouped inconsistencies and excludes the affected instruments from the 
     );
     $usecase = new GetTotalInvestedAmountUsecase($notebook, $financialInstruments, new TotalInvestedAmountCalculatorService, $logger);
 
-    $result = $usecase();
+    $result = $usecase(new ForceFilterInputDTO([]));
 
     expect($result->totalInvestedAmount)->toBe('17.21')
         ->and($result->partialCoverage)->toBeTrue()
@@ -94,7 +95,7 @@ it('logs grouped inconsistencies and excludes the affected instruments from the 
 
 it('does not treat an invalid paid value as a verified zero', function (mixed $paidAmount): void {
     $notebook = $this->createStub(TechnicalNotebookRepositoryInterface::class);
-    $notebook->method('fiplanInstruments')->willReturn(['90101.0001.21.0000001-1']);
+    $notebook->method('fiplanInstrumentsWithForces')->willReturn([['force' => 'PM', 'instrument' => '90101.0001.21.0000001-1']]);
     $financialInstruments = $this->createStub(FinancialInstrumentRepositoryInterface::class);
     $financialInstruments->method('all')->willReturn([
         ['instrument' => '90101.0001.21.0000001-1', 'paidAmount' => $paidAmount],
@@ -102,7 +103,7 @@ it('does not treat an invalid paid value as a verified zero', function (mixed $p
     $logger = $this->createStub(LoggerInterface::class);
     $usecase = new GetTotalInvestedAmountUsecase($notebook, $financialInstruments, new TotalInvestedAmountCalculatorService, $logger);
 
-    $result = $usecase();
+    $result = $usecase(new ForceFilterInputDTO([]));
 
     expect($result->totalInvestedAmount)->toBe('0.00')
         ->and($result->includedInstruments)->toBe(0)
@@ -119,10 +120,10 @@ it('does not treat an invalid paid value as a verified zero', function (mixed $p
 
 it('sums decimal strings and typed values beyond the integer range in cents', function (): void {
     $notebook = $this->createStub(TechnicalNotebookRepositoryInterface::class);
-    $notebook->method('fiplanInstruments')->willReturn([
-        '90101.0001.21.0000001-1',
-        '90101.0001.21.0000002-2',
-        '90101.0001.21.0000003-3',
+    $notebook->method('fiplanInstrumentsWithForces')->willReturn([
+        ['force' => 'PM', 'instrument' => '90101.0001.21.0000001-1'],
+        ['force' => 'PM', 'instrument' => '90101.0001.21.0000002-2'],
+        ['force' => 'PM', 'instrument' => '90101.0001.21.0000003-3'],
     ]);
     $financialInstruments = $this->createStub(FinancialInstrumentRepositoryInterface::class);
     $financialInstruments->method('all')->willReturn([
@@ -134,7 +135,7 @@ it('sums decimal strings and typed values beyond the integer range in cents', fu
     $logger->expects($this->never())->method('warning');
     $usecase = new GetTotalInvestedAmountUsecase($notebook, $financialInstruments, new TotalInvestedAmountCalculatorService, $logger);
 
-    $result = $usecase();
+    $result = $usecase(new ForceFilterInputDTO([]));
 
     expect($result->totalInvestedAmount)->toBe('92233720368547759.09')
         ->and($result->partialCoverage)->toBeFalse();
