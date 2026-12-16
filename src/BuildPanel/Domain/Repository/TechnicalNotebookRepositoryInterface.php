@@ -36,4 +36,7 @@ interface TechnicalNotebookRepositoryInterface
      * @return list<TechnicalNotebookEntity>
      */
     public function findByMunicipality(string $municipality): array;
+
+    /** @return list<array{instrument: string|null, force: mixed}> */
+    public function fiplanInstrumentsWithForces(): array;
 }

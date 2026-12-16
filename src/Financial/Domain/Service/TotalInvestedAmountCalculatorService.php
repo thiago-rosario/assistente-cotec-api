@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace App\Financial\Domain\Service;
 
 use App\Financial\Application\Interfaces\Service\TotalInvestedAmountCalculatorServiceInterface;
-use App\Financial\Domain\ValueObject\PaidAmount;
+use App\Financial\Domain\ValueObject\InstrumentAmountIndex;
+use App\Financial\Domain\ValueObject\MonetaryAmount;
 use App\Financial\Domain\ValueObject\TotalInvestedAmount;
 
 final class TotalInvestedAmountCalculatorService implements TotalInvestedAmountCalculatorServiceInterface
@@ -13,9 +14,9 @@ final class TotalInvestedAmountCalculatorService implements TotalInvestedAmountC
     public function calculate(array $operationalInstruments, array $financialInstruments): TotalInvestedAmount
     {
         $linkedInstruments = $this->indexLinkedInstruments($operationalInstruments);
-        $payments = $this->indexPayments($financialInstruments, $linkedInstruments);
+        $payments = InstrumentAmountIndex::build($financialInstruments, $linkedInstruments, 'paidAmount');
 
-        $total = PaidAmount::zero();
+        $total = MonetaryAmount::zero();
         $included = 0;
         $missing = [];
         $invalid = [];
@@ -63,7 +64,7 @@ final class TotalInvestedAmountCalculatorService implements TotalInvestedAmountC
         $linkedInstruments = [];
 
         foreach ($instruments as $instrument) {
-            $instrument = $this->normalizeInstrument($instrument);
+            $instrument = InstrumentAmountIndex::normalizeInstrument($instrument);
 
             if ($instrument !== '') {
                 $linkedInstruments[$instrument] = $instrument;
@@ -71,43 +72,5 @@ final class TotalInvestedAmountCalculatorService implements TotalInvestedAmountC
         }
 
         return $linkedInstruments;
-    }
-
-    /**
-     * @param  list<array{instrument: string|null, paidAmount: mixed}>  $financialInstruments
-     * @param  array<array-key, string>  $linkedInstruments
-     * @return array<array-key, array{amount: PaidAmount|null, invalid: bool, conflicting: bool}>
-     */
-    private function indexPayments(array $financialInstruments, array $linkedInstruments): array
-    {
-        $payments = [];
-
-        foreach ($financialInstruments as $record) {
-            $instrument = $this->normalizeInstrument($record['instrument']);
-
-            if (! isset($linkedInstruments[$instrument]) || ! ctype_digit($instrument)) {
-                continue;
-            }
-
-            $amount = PaidAmount::from($record['paidAmount']);
-            $payment = $payments[$instrument] ?? ['amount' => null, 'invalid' => false, 'conflicting' => false];
-
-            if ($amount === null) {
-                $payment['invalid'] = true;
-            } elseif ($payment['amount'] === null) {
-                $payment['amount'] = $amount;
-            } elseif (! $payment['amount']->equals($amount)) {
-                $payment['conflicting'] = true;
-            }
-
-            $payments[$instrument] = $payment;
-        }
-
-        return $payments;
-    }
-
-    private function normalizeInstrument(?string $instrument): string
-    {
-        return preg_replace('/[\s.\p{Pd}]+/u', '', $instrument ?? '') ?? '';
     }
 }

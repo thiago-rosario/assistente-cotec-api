@@ -6,6 +6,7 @@ use App\BuildPanel\Presentation\Http\Controllers\GetTotalBuildsInProgressControl
 use App\BuildPanel\Presentation\Http\Controllers\GetTotalBuildsReadyForInaugurationController;
 use App\BuildPanel\Presentation\Http\Controllers\GetTotalClaimsController;
 use App\BuildPanel\Presentation\Http\Controllers\GetTotalInauguratedBuildsController;
+use App\Financial\Presentation\Http\Controllers\GetTotalInitialAmountController;
 use App\Financial\Presentation\Http\Controllers\GetTotalInvestedAmountController;
 use App\Http\Controllers\GoogleSheetController;
 use App\Http\Controllers\SearchGoogleSheetController;
@@ -32,6 +33,8 @@ Route::middleware('throttle:120,1')->group(function (): void {
         ->name('web.financial.')
         ->group(function (): void {
             Route::get('/total-invested-amount', GetTotalInvestedAmountController::class)->name('total-invested-amount');
+
+            Route::get('/total-initial-amount', GetTotalInitialAmountController::class)->name('financial.total-initial-amount');
         });
 
     Route::get('/google-sheet', GoogleSheetController::class);

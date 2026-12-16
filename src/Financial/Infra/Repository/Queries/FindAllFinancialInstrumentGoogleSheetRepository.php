@@ -26,27 +26,42 @@ final readonly class FindAllFinancialInstrumentGoogleSheetRepository
      */
     public function findAll(): array
     {
+        return $this->readAmounts(self::FiplanRange, self::PaidAmountColumn, 'VALORES ACUMULADOS PAGO', 'paidAmount');
+    }
+
+    /** @return list<array{instrument: string|null, initialAmount: mixed}> */
+    public function initialAmounts(): array
+    {
+        return $this->readAmounts('C1:H', 5, 'VALOR INICIAL', 'initialAmount');
+    }
+
+    /**
+     * @param  'paidAmount'|'initialAmount'  $key
+     * @return list<array<string,mixed>>
+     */
+    private function readAmounts(string $range, int $column, string $label, string $key): array
+    {
         $sheet = $this->sheet();
-        $rows = $this->repository->readRange($sheet, self::FiplanRange);
+        $rows = $this->repository->readRange($sheet, $range);
         $header = array_shift($rows) ?? [];
 
         if (
             $this->normalizeHeader($header[self::InstrumentColumn] ?? null) !== 'NUMERO DO INSTRUMENTO'
-            || $this->normalizeHeader($header[self::PaidAmountColumn] ?? null) !== 'VALORES ACUMULADOS PAGO'
+            || $this->normalizeHeader($header[$column] ?? null) !== $label
         ) {
             throw new GoogleSheetReadException(
-                message: 'As colunas NÚMERO DO INSTRUMENTO e VALORES ACUMULADOS PAGO são obrigatórias no FIPLAN.',
+                message: "As colunas NÚMERO DO INSTRUMENTO e {$label} são obrigatórias no FIPLAN.",
                 spreadsheetId: $sheet->spreadsheetId,
                 sheet: $sheet->toDiagnosticArray(),
             );
         }
 
-        return array_map(static function (array $row): array {
+        return array_map(static function (array $row) use ($column, $key): array {
             $instrument = $row[self::InstrumentColumn] ?? null;
 
             return [
                 'instrument' => is_string($instrument) || is_int($instrument) ? (string) $instrument : null,
-                'paidAmount' => $row[self::PaidAmountColumn] ?? null,
+                $key => $row[$column] ?? null,
             ];
         }, $rows);
     }

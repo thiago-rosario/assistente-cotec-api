@@ -45,4 +45,10 @@ final readonly class TechnicalNotebookGoogleSheetRepository implements Technical
     {
         return $this->findByMunicipalityRepository->findByMunicipality($municipality);
     }
+
+    /** @return list<array{instrument: string|null, force: mixed}> */
+    public function fiplanInstrumentsWithForces(): array
+    {
+        return $this->findFiplanInstrumentsRepository->fiplanInstrumentsWithForces();
+    }
 }
