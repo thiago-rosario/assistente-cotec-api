@@ -89,6 +89,8 @@ class FindTechnicalNotebookFiplanInstrumentsGoogleSheetRepository
             if (! is_string($header) || $this->normalize($header) !== $expected) {
                 throw new GoogleSheetReadException(
                     message: match ($expected) {
+                        'etapa pleito' => 'A coluna ETAPA PLEITO é obrigatória no Caderno Técnico.',
+                        'valor estimado' => 'A coluna VALOR ESTIMADO é obrigatória no Caderno Técnico.',
                         'contrato' => 'A coluna CONTRATO é obrigatória no Caderno Técnico.',
                         'forca' => 'A coluna FORÇA é obrigatória no Caderno Técnico.',
                         default => 'A coluna INSTRUMENTO FIPLAN é obrigatória no Caderno Técnico.',
