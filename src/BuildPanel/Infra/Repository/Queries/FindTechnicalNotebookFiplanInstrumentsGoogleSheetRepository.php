@@ -31,6 +31,16 @@ class FindTechnicalNotebookFiplanInstrumentsGoogleSheetRepository
             ->map(static fn (array $row): ?string => self::instrument($row[0] ?? null))->all();
     }
 
+    /** @return list<array{contract:?string,instrument:?string}> */
+    public function fiplanInstrumentsWithContracts(): array
+    {
+        return $this->rows('S2:T', ['contrato', self::FiplanInstrumentHeader])
+            ->map(static fn (array $row): array => [
+                'contract' => is_string($row[0] ?? null) ? trim($row[0]) : null,
+                'instrument' => self::instrument($row[1] ?? null),
+            ])->all();
+    }
+
     /** @return list<array{instrument: string|null, force: mixed}> */
     public function fiplanInstrumentsWithForces(): array
     {
@@ -78,9 +88,11 @@ class FindTechnicalNotebookFiplanInstrumentsGoogleSheetRepository
             $header = $rows->first()[$column] ?? null;
             if (! is_string($header) || $this->normalize($header) !== $expected) {
                 throw new GoogleSheetReadException(
-                    message: $expected === 'forca'
-                        ? 'A coluna FORÇA é obrigatória no Caderno Técnico.'
-                        : 'A coluna INSTRUMENTO FIPLAN é obrigatória no Caderno Técnico.',
+                    message: match ($expected) {
+                        'contrato' => 'A coluna CONTRATO é obrigatória no Caderno Técnico.',
+                        'forca' => 'A coluna FORÇA é obrigatória no Caderno Técnico.',
+                        default => 'A coluna INSTRUMENTO FIPLAN é obrigatória no Caderno Técnico.',
+                    },
                     spreadsheetId: $spreadsheetId,
                 );
             }

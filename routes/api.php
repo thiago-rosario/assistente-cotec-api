@@ -6,6 +6,7 @@ use App\BuildPanel\Presentation\Http\Controllers\GetTotalBuildsInProgressControl
 use App\BuildPanel\Presentation\Http\Controllers\GetTotalBuildsReadyForInaugurationController;
 use App\BuildPanel\Presentation\Http\Controllers\GetTotalClaimsController;
 use App\BuildPanel\Presentation\Http\Controllers\GetTotalInauguratedBuildsController;
+use App\Financial\Presentation\Http\Controllers\GetContractValuesComparisonController;
 use App\Financial\Presentation\Http\Controllers\GetTotalAddendumAmountController;
 use App\Financial\Presentation\Http\Controllers\GetTotalAmountToPayController;
 use App\Financial\Presentation\Http\Controllers\GetTotalCurrentAmountController;
@@ -26,6 +27,7 @@ Route::middleware('throttle:120,1')->group(function (): void {
     Route::prefix('web/build-panel')
         ->name('web.build-panel.')
         ->group(function (): void {
+            Route::get('/indicators/contract-values', GetContractValuesComparisonController::class)->name('indicators.contract-values');
             Route::get('/overview/claims', GetTotalClaimsController::class)->name('overview.claims');
             Route::get('/total-builds-ready-for-inauguration', GetTotalBuildsReadyForInaugurationController::class)->name('total-builds-ready-for-inauguration');
             Route::get('/total-inaugurated-builds', GetTotalInauguratedBuildsController::class)->name('total-inaugurated-builds');
