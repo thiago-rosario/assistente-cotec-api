@@ -57,3 +57,24 @@ it('accepts existing column aliases and preserves zero values', function () {
         ->and($details['estimatedValue'])->toBe(0.0)
         ->and($details['inaugurationDate']?->format('Y-m-d'))->toBe('2024-06-21');
 });
+
+it('normalizes inauguration cells without discarding present date values', function (
+    mixed $date,
+    mixed $expectedDate,
+): void {
+    $mapper = new TechnicalNotebookSheetMapper;
+
+    $record = $mapper->fromBuildInaugurationCells(" \t concluída \u{00A0}", $date);
+
+    expect($record->buildStatus)->toBe('CONCLUÍDA')
+        ->and($record->inaugurationDate)->toBe($expectedDate);
+})->with([
+    'whitespace-only value' => [" \t\u{00A0}", null],
+    'written date' => [' 21/06/2024 ', '21/06/2024'],
+    'whole number serial' => [45464, 45464],
+    'fractional serial' => [45464.5, 45464.5],
+    'not applicable' => [' Não   se  aplica ', 'Não se aplica'],
+    'invalid date' => [' 31/02/2026 ', '31/02/2026'],
+    'unknown boolean value' => [false, false],
+    'unknown control character' => [" \0 ", "\0"],
+]);

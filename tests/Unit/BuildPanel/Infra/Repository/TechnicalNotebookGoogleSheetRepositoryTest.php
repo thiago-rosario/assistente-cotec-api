@@ -5,7 +5,10 @@ declare(strict_types=1);
 use App\BuildPanel\Domain\Entity\TechnicalNotebookEntity;
 use App\BuildPanel\Infra\Mapper\TechnicalNotebookSheetMapper;
 use App\BuildPanel\Infra\Repository\Queries\FindAllTechnicalNotebookGoogleSheetRepository;
+use App\BuildPanel\Infra\Repository\Queries\FindTechnicalNotebookBuildInaugurationRecordsGoogleSheetRepository;
 use App\BuildPanel\Infra\Repository\Queries\FindTechnicalNotebookByMunicipalityGoogleSheetRepository;
+use App\BuildPanel\Infra\Repository\Queries\FindTechnicalNotebookClaimStagesGoogleSheetRepository;
+use App\BuildPanel\Infra\Repository\Queries\FindTechnicalNotebookFiplanInstrumentsGoogleSheetRepository;
 use App\BuildPanel\Infra\Repository\TechnicalNotebookGoogleSheetRepository;
 
 it('returns the rows from the source in the order needed to identify municipalities', function () {
@@ -83,5 +86,8 @@ function technicalNotebookRepositoryFromRows(array $records): TechnicalNotebookG
     return new TechnicalNotebookGoogleSheetRepository(
         $reader,
         new FindTechnicalNotebookByMunicipalityGoogleSheetRepository($reader),
+        new FindTechnicalNotebookClaimStagesGoogleSheetRepository(new TechnicalNotebookSheetMapper),
+        new FindTechnicalNotebookBuildInaugurationRecordsGoogleSheetRepository,
+        new FindTechnicalNotebookFiplanInstrumentsGoogleSheetRepository,
     );
 }

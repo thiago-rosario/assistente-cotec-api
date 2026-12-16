@@ -15,6 +15,11 @@ interface GoogleSheetRepositoryInterface
     public function readSheet(GoogleSheetEntity $sheet): array;
 
     /**
+     * @return list<array<int, mixed>> Raw rows in source order.
+     */
+    public function readRange(GoogleSheetEntity $sheet, string $range): array;
+
+    /**
      * @return array{gid: int, sheet: string, total: int, data: Collection<int, array<string, mixed>>}
      */
     public function searchSheet(GoogleSheetEntity $sheet, string $search): array;

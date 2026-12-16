@@ -6,7 +6,10 @@ namespace App\Core\Infra\Repository\SheetRepository;
 
 use App\Core\Application\Interfaces\Mapper\GoogleSheetRowMapperInterface;
 use App\Core\Domain\Entity\GoogleSheetEntity;
+use App\Core\Exception\GoogleSheetReadException;
+use Illuminate\Support\Collection;
 use Revolution\Google\Sheets\Facades\Sheets;
+use Throwable;
 
 class ReadGoogleSheetRepository
 {
@@ -18,11 +21,7 @@ class ReadGoogleSheetRepository
 
     public function readSheet(GoogleSheetEntity $sheet): array
     {
-        $rows = Sheets::spreadsheet($sheet->spreadsheetId)
-            ->sheet($sheet->quotedRangeName())
-            ->range(self::ReadRange)
-            ->get();
-
+        $rows = $this->getRows($sheet, self::ReadRange);
         $header = $rows->shift() ?? [];
         $values = $this->mapper->mapRowsToHeader($header, $rows);
 
@@ -32,5 +31,32 @@ class ReadGoogleSheetRepository
             'total' => $values->count(),
             'data' => $values->values(),
         ];
+    }
+
+    /**
+     * @return list<array<int, mixed>>
+     */
+    public function readRange(GoogleSheetEntity $sheet, string $range): array
+    {
+        try {
+            return $this->getRows($sheet, $range)->values()->all();
+        } catch (Throwable $exception) {
+            throw new GoogleSheetReadException(
+                previous: $exception,
+                spreadsheetId: $sheet->spreadsheetId,
+                sheet: $sheet->toDiagnosticArray(),
+            );
+        }
+    }
+
+    /**
+     * @return Collection<int, array<int, mixed>>
+     */
+    private function getRows(GoogleSheetEntity $sheet, string $range): Collection
+    {
+        return Sheets::spreadsheet($sheet->spreadsheetId)
+            ->sheet($sheet->quotedRangeName())
+            ->range($range)
+            ->get();
     }
 }

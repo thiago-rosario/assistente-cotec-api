@@ -1,0 +1,13 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Financial\Domain\Repository;
+
+interface FinancialInstrumentRepositoryInterface
+{
+    /**
+     * @return list<array{instrument: string|null, paidAmount: mixed}>
+     */
+    public function all(): array;
+}

@@ -1,14 +1,18 @@
 <?php
 
 use App\BuildPanel\Application\Interfaces\Adapter\BuildPanelWhatsappMessageAdapterInterface;
+use App\BuildPanel\Application\Interfaces\Adapter\GetTotalBuildsReadyForInaugurationAdapterInterface;
 use App\BuildPanel\Application\Interfaces\Mapper\TechnicalNotebookSheetMapperInterface;
 use App\BuildPanel\Application\Interfaces\Service\MunicipalityExtractorServiceInterface;
 use App\BuildPanel\Application\Interfaces\Service\WhatsappMessageResponseFormatterInterface;
+use App\BuildPanel\Application\Interfaces\Usecase\GetTotalBuildsReadyForInaugurationUsecaseInterface;
 use App\BuildPanel\Application\Interfaces\Usecase\SearchTechnicalNotebookUsecaseInterface;
 use App\BuildPanel\Application\Service\MunicipalityExtractorService;
+use App\BuildPanel\Application\Usecase\GetTotalBuildsReadyForInaugurationUsecase;
 use App\BuildPanel\Application\Usecase\SearchTechnicalNotebookUsecase;
 use App\BuildPanel\Domain\Repository\TechnicalNotebookRepositoryInterface;
 use App\BuildPanel\Infra\Adapter\BuildPanelWhatsappMessageAdapter;
+use App\BuildPanel\Infra\Adapter\GetTotalBuildsReadyForInaugurationAdapter;
 use App\BuildPanel\Infra\Mapper\TechnicalNotebookSheetMapper;
 use App\BuildPanel\Infra\Repository\TechnicalNotebookGoogleSheetRepository;
 use App\BuildPanel\Presentation\Whatsapp\WhatsappMessageResponseFormatter;
@@ -64,6 +68,8 @@ it('resolves core and build panel bindings from their module providers', functio
     [GreetingMessageMatcherServiceInterface::class, GreetingMessageMatcherService::class],
     [WhatsappMessageSenderInterface::class, EditaCodigoWhatsappMessageSender::class],
     [BuildPanelWhatsappMessageAdapterInterface::class, BuildPanelWhatsappMessageAdapter::class],
+    [GetTotalBuildsReadyForInaugurationAdapterInterface::class, GetTotalBuildsReadyForInaugurationAdapter::class],
+    [GetTotalBuildsReadyForInaugurationUsecaseInterface::class, GetTotalBuildsReadyForInaugurationUsecase::class],
     [TechnicalNotebookSheetMapperInterface::class, TechnicalNotebookSheetMapper::class],
     [SearchTechnicalNotebookUsecaseInterface::class, SearchTechnicalNotebookUsecase::class],
     [MunicipalityExtractorServiceInterface::class, MunicipalityExtractorService::class],
