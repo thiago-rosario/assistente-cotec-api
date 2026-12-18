@@ -51,13 +51,7 @@ it('sends one consolidated municipality extract through the WhatsApp webhook', f
 
     $this->postJson('/api/whatsapp/messages', [
         'customer_contact' => '5500000000000',
-        'content' => '1',
-        'external_id' => 'municipality-menu',
-    ])->assertAccepted();
-
-    $this->postJson('/api/whatsapp/messages', [
-        'customer_contact' => '5500000000000',
-        'content' => 'Consultar ANDARAI',
+        'content' => '  aNdArAi  ',
         'external_id' => 'municipality-query',
     ])->assertAccepted()->assertExactJson([
         'status' => 'success',
@@ -68,7 +62,7 @@ it('sends one consolidated municipality extract through the WhatsApp webhook', f
         ],
     ]);
 
-    Http::assertSentCount(2);
+    Http::assertSentCount(1);
     Http::assertSent(function (Request $request): bool {
         $message = $request['message'];
 
@@ -91,17 +85,47 @@ it('rejects queries by SEI process in the works panel without reading the spread
 
     $this->postJson('/api/whatsapp/messages', [
         'customer_contact' => '5500000000000',
-        'content' => '1',
-        'external_id' => 'sei-menu',
-    ])->assertAccepted();
-
-    $this->postJson('/api/whatsapp/messages', [
-        'customer_contact' => '5500000000000',
         'content' => 'Consultar processo 999.9999.2099.9999999-99',
         'external_id' => 'sei-query',
     ])->assertAccepted()->assertJsonPath('data.accepted', true);
 
-    Http::assertSentCount(2);
+    Http::assertSentCount(1);
     Http::assertSent(fn (Request $request): bool => $request['message']['id_msg'] === 'sei-query'
         && str_contains($request['message']['msg'], 'Envie o nome do município.'));
+});
+
+it('answers each message independently for the same phone', function (): void {
+    Sheets::shouldReceive('spreadsheet')->with('test-spreadsheet')->andReturnSelf();
+    Sheets::shouldReceive('sheet')->with('CADERNO TÉCNICO')->andReturnSelf();
+    Sheets::shouldReceive('range')->with('A:ZZ')->andReturnSelf();
+    Sheets::shouldReceive('get')->andReturn(collect([
+        ['ITEM', 'MUNICIPIO', 'PLEITO', 'STATUS DE OBRA'],
+        ['1', 'Camaçari', 'Unidade A', 'Em andamento'],
+        ['2', 'Feira de Santana', 'Unidade B', 'Inaugurada'],
+    ]));
+    $messages = [
+        ['Olá', 'Assistente COTEC'],
+        ['CAMACARI', 'CAMAÇARI'],
+        ['  Feira   de Santana ', 'FEIRA DE SANTANA'],
+        ['Boa noite', 'Assistente COTEC'],
+        ['1', 'Envie o nome do município'],
+        ['0', 'Envie o nome do município'],
+        ['???', 'Envie o nome do município'],
+        ['Município Inexistente', 'Envie o nome do município'],
+        ['Camaçari', 'CAMAÇARI'],
+    ];
+
+    foreach ($messages as $index => [$content]) {
+        $this->postJson('/api/whatsapp/messages', [
+            'customer_contact' => '5500000000000',
+            'content' => $content,
+            'external_id' => "sequence-$index",
+        ])->assertAccepted();
+    }
+
+    Http::assertSentCount(count($messages));
+    foreach ($messages as $index => [, $expected]) {
+        Http::assertSent(fn (Request $request): bool => $request['message']['id_msg'] === "sequence-$index"
+            && str_contains($request['message']['msg'], $expected));
+    }
 });

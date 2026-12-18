@@ -42,4 +42,7 @@ interface TechnicalNotebookRepositoryInterface
 
     /** @return list<array{contract:?string,instrument:?string}> */
     public function fiplanInstrumentsWithContracts(): array;
+
+    /** @return list<array{instrument:?string, force:mixed, stage:mixed}> */
+    public function fiplanInstrumentsWithStages(): array;
 }

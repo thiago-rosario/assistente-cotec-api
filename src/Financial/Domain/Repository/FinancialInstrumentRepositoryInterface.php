@@ -22,4 +22,7 @@ interface FinancialInstrumentRepositoryInterface
 
     /** @return list<array{instrument: string|null, currentAmount: mixed, paidAmount: mixed}> */
     public function currentAndPaidAmounts(): array;
+
+    /** @return list<array{instrument:?string, initialAmount:mixed,currentAmount:mixed,paidAmount:mixed}> */
+    public function investmentAmounts(): array;
 }

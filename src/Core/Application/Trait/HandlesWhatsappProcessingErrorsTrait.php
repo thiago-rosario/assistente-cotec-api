@@ -9,25 +9,8 @@ use App\Core\Application\Support\WhatsappLogContext;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-/**
- * Records processing failures and prevents state cleanup from hiding them.
- */
 trait HandlesWhatsappProcessingErrorsTrait
 {
-    private function clearConversationState(?string $phone): void
-    {
-        try {
-            $this->conversationState?->forget($phone);
-        } catch (Throwable $throwable) {
-            Log::error('whatsapp_conversation_state_clear_failed', [
-                ...WhatsappLogContext::message(null, $phone, null),
-                'exception' => $throwable::class,
-                'exception_message' => $throwable->getMessage(),
-                'exception_context' => $this->exceptionContext($throwable),
-            ]);
-        }
-    }
-
     private function logProcessingException(
         string $event,
         ReceivedMessageInputDTO $input,

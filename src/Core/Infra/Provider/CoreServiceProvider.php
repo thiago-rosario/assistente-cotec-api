@@ -9,7 +9,6 @@ use App\Core\Application\Interfaces\Adapter\SearchGoogleSheetAdapterInterface;
 use App\Core\Application\Interfaces\Adapter\WhatsappWebhookPayloadAdapterInterface;
 use App\Core\Application\Interfaces\Mapper\GoogleSheetRowMapperInterface;
 use App\Core\Application\Interfaces\Mapper\WhatsappWebhookPayloadMapperInterface;
-use App\Core\Application\Interfaces\Repository\WhatsappConversationStateStoreInterface;
 use App\Core\Application\Interfaces\Service\CoreWhatsappResponseFormatterInterface;
 use App\Core\Application\Interfaces\Service\GreetingMessageMatcherServiceInterface;
 use App\Core\Application\Interfaces\Service\WhatsappMessageSenderInterface;
@@ -33,7 +32,6 @@ use App\Core\Infra\External\LogWhatsappMessageSender;
 use App\Core\Infra\Mapper\GoogleSheetRowMapper;
 use App\Core\Infra\Mapper\WhatsappWebhookPayloadMapper;
 use App\Core\Infra\Repository\Gateway\GoogleSheetGateway;
-use App\Core\Infra\Repository\WhatsappConversationStateStore;
 use App\Core\Infra\Service\WhatsappCoreResponseFormatter;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\ServiceProvider;
@@ -52,7 +50,6 @@ class CoreServiceProvider extends ServiceProvider
         $this->app->bind(ProcessIncomingWhatsappWebhookUsecaseInterface::class, ProcessIncomingWhatsappWebhookUsecase::class);
         $this->app->bind(CoreWhatsappResponseFormatterInterface::class, WhatsappCoreResponseFormatter::class);
         $this->app->bind(GreetingMessageMatcherServiceInterface::class, GreetingMessageMatcherService::class);
-        $this->app->bind(WhatsappConversationStateStoreInterface::class, WhatsappConversationStateStore::class);
         $this->app->bind(WhatsappMessageSenderInterface::class, function (Application $app): WhatsappMessageSenderInterface {
             return match (strtolower((string) config('whatsapp.message_sender', 'editacodigo'))) {
                 'log' => $app->make(LogWhatsappMessageSender::class),

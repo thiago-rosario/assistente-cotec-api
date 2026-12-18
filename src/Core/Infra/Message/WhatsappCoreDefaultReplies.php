@@ -6,60 +6,21 @@ namespace App\Core\Infra\Message;
 
 class WhatsappCoreDefaultReplies
 {
-    private const string MainMenuMessage = "Olá! Eu sou o Assistente da COTEC. 👋\n\n"
-        ."Posso ajudar você a consultar informações do *Painel de Obras da CEIRF/SSP*.\n\n"
-        ."Escolha uma das opções abaixo:\n\n"
-        ."1️⃣ *Consultar o Painel de Obras*\n"
-        ."Consulte o extrato de obras por município.\n\n"
-        ."0️⃣ Encerrar conversa\n\n"
-        .'Digite apenas o número da opção desejada.';
-
-    private const string MunicipalityDisambiguationMessage = "Deseja consultar o extrato de obras do município *%s*?\n\n"
-        ."1️⃣ Extrato de obras do município\n\n"
-        ."0️⃣ Voltar ao menu principal\n\n"
-        .'Digite apenas o número da opção desejada.';
-
-    private const string InvalidMainMenuOptionMessage = "Opção inválida.\n\n"
-        ."Escolha uma das opções do menu principal:\n\n"
-        ."1️⃣ Consultar o Painel de Obras\n"
-        ."0️⃣ Encerrar conversa\n\n"
-        .'Digite apenas o número da opção desejada.';
-
-    private const string ConversationClosedMessage = "✅ Consulta encerrada.\n\n"
-        ."🙏 Agradecemos por utilizar o Assistente da COTEC!\n"
-        .'Quando precisar, envie uma nova mensagem para iniciar uma nova consulta.';
-
-    private const string UnsupportedMessageContentMessage = 'Recebi sua mensagem, mas não consegui ler o conteúdo em texto. Envie uma saudação, um município ou uma opção do menu.';
+    private const string GreetingMessage = "Olá! 👋\n\n"
+        ."Sou o *Assistente COTEC*, assistente virtual da COTEC\n\n"
+        ."🏗️ Para consultar o extrato consolidado de obras, envie o nome do município.\n\n"
+        ."📍 Exemplos:\n- Salvador\n- Feira de Santana\n- Vitória da Conquista\n\n"
+        .'Como posso ajudar?';
 
     private const string QueryCompletedMessage = '✅ Consulta concluída.';
 
-    public function mainMenu(): string
+    public function greeting(): string
     {
-        return self::MainMenuMessage;
-    }
-
-    public function municipalityDisambiguation(string $municipality): string
-    {
-        return sprintf(self::MunicipalityDisambiguationMessage, mb_strtoupper($municipality, 'UTF-8'));
-    }
-
-    public function invalidMainMenuOption(): string
-    {
-        return self::InvalidMainMenuOptionMessage;
+        return self::GreetingMessage;
     }
 
     public function queryCompleted(): string
     {
         return self::QueryCompletedMessage;
-    }
-
-    public function conversationClosed(): string
-    {
-        return self::ConversationClosedMessage;
-    }
-
-    public function unsupportedMessageContent(): string
-    {
-        return self::UnsupportedMessageContentMessage;
     }
 }

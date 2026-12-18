@@ -13,4 +13,7 @@ interface WorksRepositoryInterface
 
     /** @return list<array{municipality:?string,territory:?string}> */
     public function territories(): array;
+
+    /** @return list<array{item:?string,force:?string,claimStage:?string,status:?string}> */
+    public function buildStatusRecords(): array;
 }
