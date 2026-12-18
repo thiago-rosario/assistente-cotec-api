@@ -5,17 +5,13 @@ declare(strict_types=1);
 namespace App\Core\Application\Usecase;
 
 use App\BuildPanel\Application\Interfaces\Adapter\BuildPanelWhatsappMessageAdapterInterface;
-use App\BuildPanel\Application\Interfaces\Service\MunicipalityExtractorServiceInterface;
 use App\BuildPanel\Application\Interfaces\Service\WhatsappMessageResponseFormatterInterface;
 use App\Core\Application\DTO\ReceivedMessageInputDTO;
-use App\Core\Application\DTO\WhatsappConversationStateDTO;
-use App\Core\Application\Interfaces\Repository\WhatsappConversationStateStoreInterface;
 use App\Core\Application\Interfaces\Service\CoreWhatsappResponseFormatterInterface;
 use App\Core\Application\Interfaces\Service\GreetingMessageMatcherServiceInterface;
 use App\Core\Application\Interfaces\Usecase\ProcessWhatsappMessageUsecaseInterface;
-use App\Core\Application\Trait\BuildsWhatsappConversationResponseTrait;
 use App\Core\Application\Trait\HandlesWhatsappProcessingErrorsTrait;
-use App\Core\Application\Trait\RoutesWhatsappConversationTrait;
+use App\Core\Enum\WhatsappTerminalIntentEnum;
 use Google\Service\Exception as GoogleServiceException;
 use GuzzleHttp\Exception\ConnectException;
 use OpenAI\Exceptions\RateLimitException;
@@ -23,21 +19,13 @@ use Throwable;
 
 class ProcessWhatsappMessageUsecase implements ProcessWhatsappMessageUsecaseInterface
 {
-    use BuildsWhatsappConversationResponseTrait;
     use HandlesWhatsappProcessingErrorsTrait;
-    use RoutesWhatsappConversationTrait;
-
-    private const string MunicipalityDisambiguationRoute = 'municipality_disambiguation';
-
-    private const string BuildPanelRoute = 'build_panel';
 
     public function __construct(
         private readonly GreetingMessageMatcherServiceInterface $greetingMatcher,
         private readonly BuildPanelWhatsappMessageAdapterInterface $buildPanel,
         private readonly WhatsappMessageResponseFormatterInterface $responseFormatter,
-        private readonly ?CoreWhatsappResponseFormatterInterface $coreResponseFormatter = null,
-        private readonly ?WhatsappConversationStateStoreInterface $conversationState = null,
-        private readonly ?MunicipalityExtractorServiceInterface $municipalityExtractor = null,
+        private readonly CoreWhatsappResponseFormatterInterface $coreResponseFormatter,
     ) {}
 
     /**
@@ -46,79 +34,27 @@ class ProcessWhatsappMessageUsecase implements ProcessWhatsappMessageUsecaseInte
     public function __invoke(ReceivedMessageInputDTO $input): array
     {
         try {
-            $hasConversationIntegration = $this->hasConversationIntegration();
-            $state = $hasConversationIntegration
-                ? $this->conversationState->get($input->phone)
-                : null;
-
-            if ($this->isCloseCommand($input->message)) {
-                return $this->closeConversation($input->phone);
-            }
-
             if (trim($input->message) === '') {
-                return $this->coreResponseFormatter?->unsupportedMessageContent()
-                    ?? $this->responseFormatter->unsupportedMessageContent();
-            }
-
-            if ($state?->route === 'main_menu') {
-                $this->conversationState->forget($input->phone);
-                $state = null;
-            }
-
-            if ($state !== null) {
-                return $this->processState($input, $state);
+                return $this->responseFormatter->unsupportedMessageContent();
             }
 
             if ($this->greetingMatcher->matches($input->message)) {
-                if (! $hasConversationIntegration) {
-                    return $this->responseFormatter->greeting();
-                }
-
-                $this->conversationState?->forget($input->phone);
-
-                return $this->coreResponseFormatter->mainMenu();
+                return $this->coreResponseFormatter->greeting();
             }
 
-            if (! $hasConversationIntegration) {
-                return $this->buildPanel->process($input->message);
+            $result = $this->buildPanel->process($input->message);
+
+            if (WhatsappTerminalIntentEnum::fromResponse($result) !== null) {
+                $result['reply'] .= "\n\n".$this->coreResponseFormatter->queryCompleted()['reply'];
             }
 
-            if ($this->isOption($input->message, '0')) {
-                return $this->closeConversation($input->phone);
-            }
-
-            if ($this->isOption($input->message, '1')) {
-                $this->conversationState->put($input->phone, new WhatsappConversationStateDTO(
-                    route: self::BuildPanelRoute,
-                ));
-
-                return $this->responseFormatter->greeting();
-            }
-
-            if (ctype_digit(trim($input->message))) {
-                return $this->coreResponseFormatter->invalidMainMenuOption();
-            }
-
-            $municipality = $this->municipalityExtractor->extract($input->message);
-
-            if ($municipality !== null) {
-                $this->conversationState->put($input->phone, new WhatsappConversationStateDTO(
-                    route: self::MunicipalityDisambiguationRoute,
-                    municipality: $municipality,
-                ));
-
-                return $this->coreResponseFormatter->municipalityDisambiguation($municipality);
-            }
-
-            return $this->mainMenu($input->phone);
+            return $result;
         } catch (RateLimitException $exception) {
             $this->logProcessingException('whatsapp_message_rate_limited', $input, $exception, 'warning');
-            $this->clearConversationState($input->phone);
 
             return $this->responseFormatter->rateLimited();
         } catch (ConnectException $exception) {
             $this->logProcessingException('whatsapp_message_data_source_unavailable', $input, $exception, 'warning');
-            $this->clearConversationState($input->phone);
 
             return $this->responseFormatter->dataSourceUnavailable();
         } catch (GoogleServiceException $googleServiceException) {
@@ -129,13 +65,11 @@ class ProcessWhatsappMessageUsecase implements ProcessWhatsappMessageUsecaseInte
                 $googleServiceException,
                 'error',
             );
-            $this->clearConversationState($input->phone);
 
             return $this->responseFormatter->dataSourceUnavailable();
         } catch (Throwable $throwable) {
             report($throwable);
             $this->logProcessingException('whatsapp_message_processing_failed', $input, $throwable, 'error');
-            $this->clearConversationState($input->phone);
 
             return $this->responseFormatter->error();
         }

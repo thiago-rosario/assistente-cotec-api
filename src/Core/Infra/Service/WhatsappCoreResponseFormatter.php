@@ -18,29 +18,9 @@ class WhatsappCoreResponseFormatter implements CoreWhatsappResponseFormatterInte
     /**
      * @return array{reply: string, intent: string, total: int, data: list<mixed>, filters: array<string, mixed>}
      */
-    public function mainMenu(): array
+    public function greeting(): array
     {
-        return $this->payloadFactory->empty('main_menu', $this->defaultReplies->mainMenu());
-    }
-
-    /**
-     * @return array{reply: string, intent: string, total: int, data: list<mixed>, filters: array<string, mixed>}
-     */
-    public function municipalityDisambiguation(string $municipality): array
-    {
-        return $this->payloadFactory->empty(
-            'municipality_disambiguation',
-            $this->defaultReplies->municipalityDisambiguation($municipality),
-            ['municipality' => $municipality],
-        );
-    }
-
-    /**
-     * @return array{reply: string, intent: string, total: int, data: list<mixed>, filters: array<string, mixed>}
-     */
-    public function invalidMainMenuOption(): array
-    {
-        return $this->payloadFactory->empty('invalid_main_menu_option', $this->defaultReplies->invalidMainMenuOption());
+        return $this->payloadFactory->empty('greeting', $this->defaultReplies->greeting());
     }
 
     /**
@@ -49,27 +29,5 @@ class WhatsappCoreResponseFormatter implements CoreWhatsappResponseFormatterInte
     public function queryCompleted(): array
     {
         return $this->payloadFactory->empty('query_completed', $this->defaultReplies->queryCompleted());
-    }
-
-    /**
-     * @return array{reply: string, intent: string, total: int, data: list<mixed>, filters: array<string, mixed>}
-     */
-    public function conversationClosed(): array
-    {
-        return $this->payloadFactory->empty(
-            'conversation_closed',
-            $this->defaultReplies->conversationClosed(),
-        );
-    }
-
-    /**
-     * @return array{reply: string, intent: string, total: int, data: list<mixed>, filters: array<string, mixed>}
-     */
-    public function unsupportedMessageContent(): array
-    {
-        return $this->payloadFactory->empty(
-            'unsupported_message_content',
-            $this->defaultReplies->unsupportedMessageContent(),
-        );
     }
 }

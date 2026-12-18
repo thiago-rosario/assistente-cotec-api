@@ -9,30 +9,10 @@ interface CoreWhatsappResponseFormatterInterface
     /**
      * @return array{reply: string, intent: string, total: int, data: list<mixed>, filters: array<string, mixed>}
      */
-    public function mainMenu(): array;
-
-    /**
-     * @return array{reply: string, intent: string, total: int, data: list<mixed>, filters: array<string, mixed>}
-     */
-    public function municipalityDisambiguation(string $municipality): array;
-
-    /**
-     * @return array{reply: string, intent: string, total: int, data: list<mixed>, filters: array<string, mixed>}
-     */
-    public function invalidMainMenuOption(): array;
+    public function greeting(): array;
 
     /**
      * @return array{reply: string, intent: string, total: int, data: list<mixed>, filters: array<string, mixed>}
      */
     public function queryCompleted(): array;
-
-    /**
-     * @return array{reply: string, intent: string, total: int, data: list<mixed>, filters: array<string, mixed>}
-     */
-    public function conversationClosed(): array;
-
-    /**
-     * @return array{reply: string, intent: string, total: int, data: list<mixed>, filters: array<string, mixed>}
-     */
-    public function unsupportedMessageContent(): array;
 }

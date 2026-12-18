@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\BuildPanel\Application\Interfaces\Adapter\BuildPanelWhatsappMessageAdapterInterface;
 use App\BuildPanel\Application\Interfaces\Service\WhatsappMessageResponseFormatterInterface;
 use App\Core\Application\DTO\ReceivedMessageInputDTO;
+use App\Core\Application\Interfaces\Service\CoreWhatsappResponseFormatterInterface;
 use App\Core\Application\Interfaces\Service\GreetingMessageMatcherServiceInterface;
 use App\Core\Application\Usecase\ProcessWhatsappMessageUsecase;
 use Google\Service\Exception as GoogleServiceException;
@@ -23,13 +24,12 @@ it('answers greeting messages without invoking the build panel', function () {
     $buildPanel = Mockery::mock(BuildPanelWhatsappMessageAdapterInterface::class);
     $buildPanel->shouldReceive('process')->never();
     $responseFormatter = Mockery::mock(WhatsappMessageResponseFormatterInterface::class);
-    $response = whatsappMessageProcessingReply('greeting', 'Envie o nome do município para consultar o extrato de obras.');
-    $responseFormatter->shouldReceive('greeting')->once()->andReturn($response);
-    $usecase = new ProcessWhatsappMessageUsecase($greetingMatcher, $buildPanel, $responseFormatter);
+
+    $usecase = new ProcessWhatsappMessageUsecase($greetingMatcher, $buildPanel, $responseFormatter, app(CoreWhatsappResponseFormatterInterface::class));
 
     $result = $usecase(new ReceivedMessageInputDTO(message: 'Olá!'));
 
-    expect($result)->toBe($response);
+    expect($result['intent'])->toBe('greeting');
 });
 
 it('returns the build panel response for a municipality message', function () {
@@ -46,10 +46,11 @@ it('returns the build panel response for a municipality message', function () {
     ];
     $buildPanel->shouldReceive('process')->once()->with($message)->andReturn($response);
     $responseFormatter = Mockery::mock(WhatsappMessageResponseFormatterInterface::class);
-    $usecase = new ProcessWhatsappMessageUsecase($greetingMatcher, $buildPanel, $responseFormatter);
+    $usecase = new ProcessWhatsappMessageUsecase($greetingMatcher, $buildPanel, $responseFormatter, app(CoreWhatsappResponseFormatterInterface::class));
 
     $result = $usecase(new ReceivedMessageInputDTO(message: $message));
 
+    $response['reply'] .= "\n\n✅ Consulta concluída.";
     expect($result)->toBe($response);
 });
 
@@ -60,7 +61,7 @@ it('returns the unknown response from the build panel for unsupported requests',
     $response = whatsappMessageProcessingReply('unknown', 'Envie o nome do município.');
     $buildPanel->shouldReceive('process')->once()->with($message)->andReturn($response);
     $responseFormatter = Mockery::mock(WhatsappMessageResponseFormatterInterface::class);
-    $usecase = new ProcessWhatsappMessageUsecase($greetingMatcher, $buildPanel, $responseFormatter);
+    $usecase = new ProcessWhatsappMessageUsecase($greetingMatcher, $buildPanel, $responseFormatter, app(CoreWhatsappResponseFormatterInterface::class));
 
     $result = $usecase(new ReceivedMessageInputDTO(message: $message));
 
@@ -75,7 +76,7 @@ it('handles messages without text content without invoking the build panel', fun
     $responseFormatter = Mockery::mock(WhatsappMessageResponseFormatterInterface::class);
     $response = whatsappMessageProcessingReply('unsupported_message_content', 'Recebi sua mensagem, mas não consegui ler conteúdo em texto.');
     $responseFormatter->shouldReceive('unsupportedMessageContent')->once()->andReturn($response);
-    $usecase = new ProcessWhatsappMessageUsecase($greetingMatcher, $buildPanel, $responseFormatter);
+    $usecase = new ProcessWhatsappMessageUsecase($greetingMatcher, $buildPanel, $responseFormatter, app(CoreWhatsappResponseFormatterInterface::class));
 
     $result = $usecase(new ReceivedMessageInputDTO(message: ''));
 
@@ -96,7 +97,7 @@ it('returns a rate limited response without reporting when a rate limit exceptio
     $responseFormatter = Mockery::mock(WhatsappMessageResponseFormatterInterface::class);
     $response = whatsappMessageProcessingReply('rate_limited', 'Tente novamente em alguns instantes.');
     $responseFormatter->shouldReceive('rateLimited')->once()->andReturn($response);
-    $usecase = new ProcessWhatsappMessageUsecase($greetingMatcher, $buildPanel, $responseFormatter);
+    $usecase = new ProcessWhatsappMessageUsecase($greetingMatcher, $buildPanel, $responseFormatter, app(CoreWhatsappResponseFormatterInterface::class));
 
     $result = $usecase(new ReceivedMessageInputDTO(message: $message));
 
@@ -117,7 +118,7 @@ it('returns a data source unavailable response when the search cannot connect', 
     $responseFormatter = Mockery::mock(WhatsappMessageResponseFormatterInterface::class);
     $response = whatsappMessageProcessingReply('data_source_unavailable', 'Entendi sua consulta, mas não consegui acessar a fonte de dados agora.');
     $responseFormatter->shouldReceive('dataSourceUnavailable')->once()->andReturn($response);
-    $usecase = new ProcessWhatsappMessageUsecase($greetingMatcher, $buildPanel, $responseFormatter);
+    $usecase = new ProcessWhatsappMessageUsecase($greetingMatcher, $buildPanel, $responseFormatter, app(CoreWhatsappResponseFormatterInterface::class));
 
     $result = $usecase(new ReceivedMessageInputDTO(message: $message));
 
@@ -138,7 +139,7 @@ it('returns a data source unavailable response and reports when Google Sheets re
     $responseFormatter = Mockery::mock(WhatsappMessageResponseFormatterInterface::class);
     $response = whatsappMessageProcessingReply('data_source_unavailable', 'Entendi sua consulta, mas não consegui acessar a fonte de dados agora.');
     $responseFormatter->shouldReceive('dataSourceUnavailable')->once()->andReturn($response);
-    $usecase = new ProcessWhatsappMessageUsecase($greetingMatcher, $buildPanel, $responseFormatter);
+    $usecase = new ProcessWhatsappMessageUsecase($greetingMatcher, $buildPanel, $responseFormatter, app(CoreWhatsappResponseFormatterInterface::class));
 
     $result = $usecase(new ReceivedMessageInputDTO(message: $message));
 
@@ -158,7 +159,7 @@ it('returns a generic error response and reports when processing fails', functio
     $responseFormatter = Mockery::mock(WhatsappMessageResponseFormatterInterface::class);
     $response = whatsappMessageProcessingReply('error', 'Não consegui processar sua solicitação agora.');
     $responseFormatter->shouldReceive('error')->once()->andReturn($response);
-    $usecase = new ProcessWhatsappMessageUsecase($greetingMatcher, $buildPanel, $responseFormatter);
+    $usecase = new ProcessWhatsappMessageUsecase($greetingMatcher, $buildPanel, $responseFormatter, app(CoreWhatsappResponseFormatterInterface::class));
 
     $result = $usecase(new ReceivedMessageInputDTO(message: 'Olá!'));
 
