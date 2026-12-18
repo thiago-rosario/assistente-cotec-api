@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\BuildPanel\Presentation\Http\Controllers\GetClaimsController;
 use App\BuildPanel\Presentation\Http\Controllers\GetForceDistributionController;
 use App\BuildPanel\Presentation\Http\Controllers\GetTotalBuildsInProgressController;
 use App\BuildPanel\Presentation\Http\Controllers\GetTotalBuildsReadyForInaugurationController;
@@ -31,6 +32,7 @@ Route::middleware('throttle:120,1')->group(function (): void {
         ->group(function (): void {
             Route::get('/indicators/contract-values', GetContractValuesComparisonController::class)->name('indicators.contract-values');
             Route::get('/indicators/force-distribution', GetForceDistributionController::class)->name('indicators.force-distribution');
+            Route::get('/claims', GetClaimsController::class)->name('claims');
             Route::get('/works', GetWorksController::class)->name('works');
             Route::get('/overview/claims', GetTotalClaimsController::class)->name('overview.claims');
             Route::get('/total-builds-ready-for-inauguration', GetTotalBuildsReadyForInaugurationController::class)->name('total-builds-ready-for-inauguration');
