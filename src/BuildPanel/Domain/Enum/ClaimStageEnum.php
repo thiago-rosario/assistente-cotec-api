@@ -18,4 +18,9 @@ enum ClaimStageEnum: string
             self::AWARDED, self::IN_BIDDING => false,
         };
     }
+
+    public static function representsBuild(?string $value): bool
+    {
+        return mb_strtoupper(mb_trim($value ?? '')) === self::AWARDED->value;
+    }
 }

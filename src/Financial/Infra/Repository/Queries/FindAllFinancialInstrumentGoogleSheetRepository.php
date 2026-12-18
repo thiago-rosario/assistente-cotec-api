@@ -118,4 +118,12 @@ final readonly class FindAllFinancialInstrumentGoogleSheetRepository
             self::PaidAmountColumn => ['VALORES ACUMULADOS PAGO', 'paidAmount'],
         ]);
     }
+
+    /** @return list<array{instrument:?string, initialAmount:mixed,currentAmount:mixed,paidAmount:mixed}> */
+    public function investmentAmounts(): array
+    {
+        return $this->readAmounts(self::FiplanRange, [
+            5 => ['VALOR INICIAL', 'initialAmount'], 6 => ['VALOR ATUAL', 'currentAmount'], self::PaidAmountColumn => ['VALORES ACUMULADOS PAGO', 'paidAmount'],
+        ]);
+    }
 }

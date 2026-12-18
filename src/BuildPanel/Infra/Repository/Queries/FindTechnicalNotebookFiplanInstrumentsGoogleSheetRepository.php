@@ -89,6 +89,7 @@ class FindTechnicalNotebookFiplanInstrumentsGoogleSheetRepository
             if (! is_string($header) || $this->normalize($header) !== $expected) {
                 throw new GoogleSheetReadException(
                     message: match ($expected) {
+                        'etapa' => 'A coluna ETAPA é obrigatória no Caderno Técnico.',
                         'etapa pleito' => 'A coluna ETAPA PLEITO é obrigatória no Caderno Técnico.',
                         'valor estimado' => 'A coluna VALOR ESTIMADO é obrigatória no Caderno Técnico.',
                         'contrato' => 'A coluna CONTRATO é obrigatória no Caderno Técnico.',
@@ -101,5 +102,12 @@ class FindTechnicalNotebookFiplanInstrumentsGoogleSheetRepository
         }
 
         return $rows->skip(1)->values();
+    }
+
+    /** @return list<array{instrument:?string, force:mixed, stage:mixed}> */
+    public function fiplanInstrumentsWithStages(): array
+    {
+        return $this->rows('B2:T', [0 => 'etapa', 3 => 'forca', 18 => self::FiplanInstrumentHeader])
+            ->map(static fn (array $row): array => ['stage' => $row[0] ?? null, 'force' => $row[3] ?? null, 'instrument' => self::instrument($row[18] ?? null)])->all();
     }
 }

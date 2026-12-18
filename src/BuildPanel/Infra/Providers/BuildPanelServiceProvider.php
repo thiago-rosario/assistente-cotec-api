@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\BuildPanel\Infra\Providers;
 
 use App\BuildPanel\Application\Interfaces\Adapter\BuildPanelWhatsappMessageAdapterInterface;
+use App\BuildPanel\Application\Interfaces\Adapter\GetBuildsByStatusAdapterInterface;
 use App\BuildPanel\Application\Interfaces\Adapter\GetClaimsAdapterInterface;
 use App\BuildPanel\Application\Interfaces\Adapter\GetForceDistributionAdapterInterface;
 use App\BuildPanel\Application\Interfaces\Adapter\GetTotalBuildsInProgressAdapterInterface;
@@ -14,6 +15,7 @@ use App\BuildPanel\Application\Interfaces\Adapter\GetTotalInauguratedBuildsAdapt
 use App\BuildPanel\Application\Interfaces\Adapter\GetWorksAdapterInterface;
 use App\BuildPanel\Application\Interfaces\Mapper\TechnicalNotebookSheetMapperInterface;
 use App\BuildPanel\Application\Interfaces\Service\MunicipalityExtractorServiceInterface;
+use App\BuildPanel\Application\Interfaces\Usecase\GetBuildsByStatusUsecaseInterface;
 use App\BuildPanel\Application\Interfaces\Usecase\GetClaimsUsecaseInterface;
 use App\BuildPanel\Application\Interfaces\Usecase\GetForceDistributionUsecaseInterface;
 use App\BuildPanel\Application\Interfaces\Usecase\GetTotalBuildsInProgressUsecaseInterface;
@@ -23,6 +25,7 @@ use App\BuildPanel\Application\Interfaces\Usecase\GetTotalInauguratedBuildsUseca
 use App\BuildPanel\Application\Interfaces\Usecase\GetWorksUsecaseInterface;
 use App\BuildPanel\Application\Interfaces\Usecase\SearchTechnicalNotebookUsecaseInterface;
 use App\BuildPanel\Application\Service\MunicipalityExtractorService;
+use App\BuildPanel\Application\Usecase\GetBuildsByStatusUsecase;
 use App\BuildPanel\Application\Usecase\GetClaimsUsecase;
 use App\BuildPanel\Application\Usecase\GetForceDistributionUsecase;
 use App\BuildPanel\Application\Usecase\GetTotalBuildsInProgressUsecase;
@@ -36,6 +39,7 @@ use App\BuildPanel\Domain\Repository\ForceDistributionRepositoryInterface;
 use App\BuildPanel\Domain\Repository\TechnicalNotebookRepositoryInterface;
 use App\BuildPanel\Domain\Repository\WorksRepositoryInterface;
 use App\BuildPanel\Infra\Adapter\BuildPanelWhatsappMessageAdapter;
+use App\BuildPanel\Infra\Adapter\GetBuildsByStatusAdapter;
 use App\BuildPanel\Infra\Adapter\GetClaimsAdapter;
 use App\BuildPanel\Infra\Adapter\GetForceDistributionAdapter;
 use App\BuildPanel\Infra\Adapter\GetTotalBuildsInProgressAdapter;
@@ -56,6 +60,7 @@ class BuildPanelServiceProvider extends ServiceProvider
     {
         $this->app->bind(GetTotalBuildsReadyForInaugurationUsecaseInterface::class, GetTotalBuildsReadyForInaugurationUsecase::class);
         $this->app->bind(GetForceDistributionUsecaseInterface::class, GetForceDistributionUsecase::class);
+        $this->app->bind(GetBuildsByStatusUsecaseInterface::class, GetBuildsByStatusUsecase::class);
         $this->app->bind(GetClaimsUsecaseInterface::class, GetClaimsUsecase::class);
         $this->app->bind(GetWorksUsecaseInterface::class, GetWorksUsecase::class);
         $this->app->bind(GetTotalClaimsUsecaseInterface::class, GetTotalClaimsUsecase::class);
@@ -71,6 +76,7 @@ class BuildPanelServiceProvider extends ServiceProvider
         $this->app->bind(TechnicalNotebookRepositoryInterface::class, TechnicalNotebookGoogleSheetRepository::class);
         $this->app->bind(GetTotalBuildsReadyForInaugurationAdapterInterface::class, GetTotalBuildsReadyForInaugurationAdapter::class);
         $this->app->bind(GetForceDistributionAdapterInterface::class, GetForceDistributionAdapter::class);
+        $this->app->bind(GetBuildsByStatusAdapterInterface::class, GetBuildsByStatusAdapter::class);
         $this->app->bind(GetClaimsAdapterInterface::class, GetClaimsAdapter::class);
         $this->app->bind(GetWorksAdapterInterface::class, GetWorksAdapter::class);
         $this->app->bind(GetTotalClaimsAdapterInterface::class, GetTotalClaimsAdapter::class);

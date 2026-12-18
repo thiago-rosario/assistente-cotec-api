@@ -11,7 +11,7 @@ final readonly class WorksGoogleSheetRepository implements WorksRepositoryInterf
 {
     public function __construct(
         private FindWorksGoogleSheetRepository $query
-    ){}
+    ) {}
 
     public function notebookRecords(): array
     {
@@ -21,5 +21,11 @@ final readonly class WorksGoogleSheetRepository implements WorksRepositoryInterf
     public function territories(): array
     {
         return $this->query->territories();
+    }
+
+    /** @return list<array{item:?string,force:?string,claimStage:?string,status:?string}> */
+    public function buildStatusRecords(): array
+    {
+        return $this->query->buildStatusRecords();
     }
 }

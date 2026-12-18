@@ -34,8 +34,17 @@ final class FindWorksGoogleSheetRepository
             19 => 'INSTRUMENTO FIPLAN', 20 => 'STATUS DE OBRA',
         ];
 
+        return array_map(fn (array $row): TechnicalNotebookEntity => $this->mapper->fromRow($row), $this->notebookRows($columns));
+    }
+
+    /**
+     * @param  array<int,string>  $columns
+     * @return list<array<string,mixed>>
+     */
+    private function notebookRows(array $columns): array
+    {
         try {
-            $rows = $this->rows('caderno-tecnico', 'A2:U', $columns);
+            return $this->rows('caderno-tecnico', 'A2:U', $columns);
         } catch (GoogleSheetReadException $exception) {
             $cause = $exception->getPrevious();
             if ($cause instanceof ConnectException || ($cause instanceof GoogleServiceException && in_array($cause->getCode(), [404, 503, 504], true))) {
@@ -44,7 +53,6 @@ final class FindWorksGoogleSheetRepository
             throw $exception;
         }
 
-        return array_map(fn (array $row): TechnicalNotebookEntity => $this->mapper->fromRow($row), $rows);
     }
 
     /** @return list<array{municipality:?string,territory:?string}> */
@@ -102,5 +110,13 @@ final class FindWorksGoogleSheetRepository
             throw new TechnicalNotebookUnavailableException;
         }
         throw new GoogleSheetReadException(message: 'A aba PESQUISA está sem configuração.');
+    }
+
+    /** @return list<array{item:?string,force:?string,claimStage:?string,status:?string}> */
+    public function buildStatusRecords(): array
+    {
+        $rows = $this->notebookRows([0 => 'ITEM', 4 => 'FORÇA', 16 => 'ETAPA PLEITO', 20 => 'STATUS DE OBRA']);
+
+        return array_map(fn (array $row): array => ['item' => $this->toString($row['ITEM']), 'force' => $this->toString($row['FORÇA']), 'claimStage' => $this->toString($row['ETAPA PLEITO']), 'status' => $this->toString($row['STATUS DE OBRA'])], $rows);
     }
 }
