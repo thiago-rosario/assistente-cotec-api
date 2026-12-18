@@ -29,15 +29,24 @@ it('allocates distinct instruments only to unambiguous stages and complete force
     expect(array_column($data, 'stage'))->toBe(['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'SEM ETAPA'])
         ->and(array_column($data, 'total_current_amount'))->toBe(['9.10', $shared, '0.00', '0.00', '0.00', '0.00', '0.00', $joint])
         ->and($data[0])->toEqual([
-        'stage' => 'I', 'stage_label' => 'Etapa I',
-        'total_initial_amount' => '10.11', 'total_initial_amount_formatted' => 'R$ 10,11',
-        'total_current_amount' => '9.10', 'total_current_amount_formatted' => 'R$ 9,10',
-        'total_addendum_amount' => '-1.01', 'total_addendum_amount_formatted' => '-R$ 1,01',
-        'total_invested_amount' => '10.20', 'total_invested_amount_formatted' => 'R$ 10,20',
-        'total_amount_to_pay' => '-1.10', 'total_amount_to_pay_formatted' => '-R$ 1,10']);
+            'stage' => 'I', 'stage_label' => 'Etapa I',
+            'total_initial_amount' => '10.11', 'total_initial_amount_formatted' => 'R$ 10,11',
+            'total_current_amount' => '9.10', 'total_current_amount_formatted' => 'R$ 9,10',
+            'total_addendum_amount' => '-1.01', 'total_addendum_amount_formatted' => '-R$ 1,01',
+            'total_invested_amount' => '10.20', 'total_invested_amount_formatted' => 'R$ 10,20',
+            'total_amount_to_pay' => '-1.10', 'total_amount_to_pay_formatted' => '-R$ 1,10']);
     Log::shouldHaveReceived('warning')->with('financial_stage_unallocated', Mockery::on(fn (array $context): bool => $context['amounts']['total_current_amount'] === '31.00'))->once();
 })->with([['', '21.00', '41.00'], ['?force=PM', '0.00', '0.00'], ['?force[]=PM&force[]=PC&force[]=pm', '21.00', '0.00']]);
 
 it('rejects invalid investment forces', function (): void {
     $this->getJson(STAGES_URI.'?force=bad')->assertUnprocessable();
+});
+
+it('reports missing FIPLAN columns instead of returning zero investments', function (): void {
+    FinancialSheetFixture::configure();
+    FinancialSheetFixture::expectRead('notebook-test-spreadsheet', "'CADERNO TÉCNICO'", 'B2:T', [
+        ['ETAPA', 3 => 'FORÇA', 18 => 'INSTRUMENTO FIPLAN'], ['I', 3 => 'PM', 18 => '1'],
+    ]);
+    FinancialSheetFixture::expectRead('fiplan-test-spreadsheet', "'FIPLAN'", 'C1:L', []);
+    $this->getJson(STAGES_URI)->assertStatus(500)->assertJsonPath('status', 'error');
 });
